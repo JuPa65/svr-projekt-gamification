@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes"><title>Team | Arena Grundrechte</title><link rel="stylesheet" href="css/arena.css?v=2">
+<style>
+body{font-size:18px}
+.top{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:3px solid var(--c,var(--zc));background:#03050a;position:sticky;top:0;z-index:5}
+.top svg{height:58px;width:auto;display:block}
+.top b{display:block;font:800 21px/1.05 var(--hd);text-transform:uppercase;color:var(--c,#fff);overflow-wrap:anywhere}
+.top small{color:var(--muted);font-size:13px}
+.uhr{font:800 30px/1 var(--hd);color:var(--gold);font-variant-numeric:tabular-nums;text-align:right}
+.uhr small{display:block;font:400 12px/1.2 var(--tx);color:var(--muted);max-width:10em;margin-top:2px}
+.uhr.over{color:var(--err)}
+.wrap{padding:16px 14px 40px;max-width:720px;margin:0 auto}
+.wahl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:600px){.wahl{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.wahl button{min-height:150px;display:grid;place-items:center;gap:4px;border:2px solid var(--c);background:#0b0f19;padding:10px}
+.wahl svg{height:80px;width:auto}
+.wahl span{font:800 18px var(--hd);text-transform:uppercase;color:var(--c)}
+.box{background:var(--scr);border:1px solid #24324a;border-radius:14px;padding:16px;margin-bottom:14px}
+.box h2{font:800 24px/1.1 var(--hd);text-transform:uppercase;margin:0 0 8px}
+.tuer{font:700 15px var(--hd);letter-spacing:.06em;text-transform:uppercase;color:var(--zc)}
+.karte{font-size:21px;line-height:1.35;margin:6px 0 0}
+.ampel{display:grid;gap:10px;margin-top:14px}
+.ampel button{min-height:62px;font:800 21px var(--hd);text-transform:uppercase;border:3px solid var(--f);background:transparent;color:#fff;text-align:left;padding:0 16px}
+.ampel button.on{background:var(--f);color:#06080d}
+.zeile{border-top:1px solid var(--line);padding:12px 0}
+.zeile p{margin:0 0 8px;line-height:1.35}
+.zeile p b{color:var(--zc);font:800 18px var(--hd);margin-right:6px}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mini button{min-height:52px;font:800 19px var(--hd);text-transform:uppercase;border:3px solid var(--f,#3a4f73);background:transparent;padding:0 4px}
+.mini button.on{background:var(--f,#fff);color:#06080d;border-color:var(--f,#fff)}
+.melden{width:100%;min-height:62px;margin-top:16px}
+.status{font:800 26px/1.15 var(--hd);text-transform:uppercase;text-align:center;padding:18px;border-radius:12px;border:3px solid var(--sc,#2b3954);margin-bottom:14px}
+.status small{display:block;font:600 16px/1.3 var(--tx);text-transform:none;margin-top:6px}
+.ok{--sc:#22c55e;color:#22c55e}.f{--sc:var(--err);color:var(--err)}.gem{--sc:var(--zc);color:var(--zc)}.warte{color:var(--muted)}
+.wenig{font-size:15px;color:var(--muted)}
+.leg{margin:0;padding-left:0;list-style:none;font-size:15px;color:var(--muted)}
+.leg li{margin:3px 0}
+.loes{border-left:6px solid var(--f,#22c55e);padding:8px 12px;background:#03050a;border-radius:8px;margin-top:10px;font-size:16px;line-height:1.4}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font:800 15px var(--hd);text-transform:uppercase;background:var(--f,#3a4f73);color:#06080d}
+.wechsel{background:none;border:0;color:var(--muted);text-decoration:underline;min-height:0;padding:4px 0;font-size:14px}
+</style></head><body>
+<div id="top"></div>
+<main class="wrap" id="app"><p class="muted">Lade …</p></main>
+<script type="module">
+// Team-Seite: ein Gerät je Tisch. Schreibt nur die eigene Eingabe, kennt keine Lösungen.
+import { openStore, esc, IS_DEMO } from './js/store.js';
+import { IDS, TISCHE, tischName, wappen } from './js/tische.js';
+import { ZEN, WAHLFARBE, schlange, meldungen, okAnzahl, uhrVon, uhrRest, fmt } from './js/spiel.js';
+const $ = id => document.getElementById(id), app = $('app');
+const kid = (new URLSearchParams(location.search).get('k') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const TKEY = 'svr-tisch-' + kid;
+let st, meta = null, IN = {}, V = {}, pfad = '', offs = [], tisch = Number(sessionStorage.getItem(TKEY)) || 0;
+let wahl = {}, entwurf = {}, letzteSperre = 0, sende = false;
+
+if (!kid) app.innerHTML = '<div class="box"><h2>Kein Kurscode</h2><p>Bitte den QR-Code am Beamer scannen.</p></div>';
+else (async () => {
+  st = await openStore();
+  try { await st.anon(); } catch (e) { app.innerHTML = `<div class="box"><h2>Keine Verbindung</h2><p>${esc(e.message || e)}</p></div>`; return; }
+  st.on(`k/${kid}/meta`, v => { meta = v; rewire(); render(); });
+  setInterval(takt, 500);
+})();
+
+const ZE = () => meta?.ze || 'ze5';
+const SP = () => ZEN[ZE()].spiele[meta?.spiel?.[ZE()]];
+// Nur das laufende Spiel abonnieren
+function rewire() {
+  if (!meta) return;
+  const p = `${ZE()}/${meta.spiel?.[ZE()] || ''}`; if (p === pfad) return;
+  pfad = p; offs.forEach(f => f && f()); IN = {}; V = {}; wahl = {}; entwurf = {};
+  offs = [st.on(`k/${kid}/in/${p}`, v => { IN = v || {}; render(); }), st.on(`k/${kid}/v/${p}`, v => { V = v || {}; render(); })];
+}
+const basis = slot => `k/${kid}/in/${pfad}/${slot}/${tisch}`;
+async function schreibe(p, v) { sende = true; try { await st.set(p, v); } catch (e) { alert('Speichern nicht möglich: ' + (e.message || e)); } finally { sende = false; render(); } }
+
+// ---------- Kopfzeile mit Verein und Uhr ----------
+function kopf() {
+  if (!tisch || !meta) { $('top').innerHTML = ''; return; }
+  const T = TISCHE[tisch];
+  $('top').innerHTML = `<header class="top" style="--c:${T.farbe}">${wappen(tisch)}<div><b>${esc(tischName(meta, tisch))}</b><small>Tisch ${tisch} · ${ZEN[ZE()].kurz}${IS_DEMO ? ' · DEMO' : ''}</small><br><button class="wechsel" id="tw">Tisch wechseln</button></div><div class="uhr" id="uhr"></div></header>`;
+  $('tw').onclick = () => { if (confirm('Anderen Tisch wählen?')) { tisch = 0; sessionStorage.removeItem(TKEY); render(); } };
+  takt();
+}
+function takt() {
+  if (!meta || !st) return;
+  const el = $('uhr');
+  if (el) { const z = ZEN[ZE()], u = uhrVon(meta, ZE()), p = z.phasen[u.i] || z.phasen[0], l = uhrRest(u, st.now()); el.className = 'uhr' + (l < 0 ? ' over' : ''); el.innerHTML = `${fmt(l)}<small>${esc(u.q ? 'Kurzwecker' : p[2])}</small>`; }
+  const sp = $('sperre');
+  if (sp) { const l = (Number(sp.dataset.bis) - st.now()) / 1000; if (l <= 0) render(); else sp.textContent = fmt(l); }
+}
+
+// ---------- Inhalt ----------
+// Ein Fehler beim Zeichnen darf nie die Verbindung zur Datenbank abbrechen
+function render() { try { zeichne(); } catch (e) { console.error(e); } }
+function zeichne() {
+  if (!kid || !st) return;
+  if (!meta) { $('top').innerHTML = ''; app.innerHTML = `<div class="box"><h2>Kurs ${esc(kid)} nicht gefunden</h2><p>Bitte den QR-Code am Beamer noch einmal scannen.</p></div>`; return; }
+  if (!tisch) return tischWahl();
+  kopf();
+  const sp = SP();
+  if (!sp) return (app.innerHTML = warten('Gleich geht es los.'));
+  if (sp.art === 'tipp') return tipp(sp);
+  if (sp.art === 'einzeln') return einzeln(sp);
+  if (sp.art === 'rennen') return rennen(sp);
+  if (sp.art === 'anzeige') return (app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2><p class="karte">${esc(sp.frage)}</p><ol class="leg" style="margin-top:12px;font-size:18px;color:var(--ink)">${sp.antworten.map((a, i) => `<li><b style="color:var(--zc)">${i + 1}</b> ${esc(a)}</li>`).join('')}</ol><p class="wenig" style="margin-top:12px">Antwort mit den Fingern 1 bis 4, nicht am Gerät.</p></div>`);
+  app.innerHTML = warten(`${esc(sp.titel)}: keine Eingabe am Gerät.`);
+}
+const warten = txt => `<div class="status warte">Bitte warten<small>${txt}</small></div>`;
+function tischWahl() {
+  $('top').innerHTML = '';
+  app.innerHTML = `<div class="box"><h2>Welcher Tisch seid ihr?</h2><p class="wenig">Nur ein Gerät je Tisch gibt ein.</p></div><div class="wahl">${IDS.map(t => `<button data-t="${t}" style="--c:${TISCHE[t].farbe}">${wappen(t)}<span>${esc(tischName(meta, t))}</span><small class="muted">Tisch ${t}</small></button>`).join('')}</div>`;
+  app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tisch = Number(b.dataset.t); sessionStorage.setItem(TKEY, tisch); render(); });
+}
+
+// Einstieg: Tipp je Person, ohne Punkte. Jeder Tipp wird sofort gespeichert.
+function tipp(sp) {
+  const mein = IN.t?.[tisch]?.sel || {}, aufl = meta.aufl?.s === meta.spiel[ZE()] ? meta.aufl : null;
+  if (aufl) {
+    app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}: Auflösung</h2><p class="tuer">Tür: ${esc(sp.tuer)}</p>${sp.karten.map(k => { const l = aufl.karten?.[k.id], g = mein[k.id], ok = l && l.ok.includes(g);
+      return `<div class="zeile"><p><b>${esc(k.nr)}</b>${esc(k.text)}</p><span class="wenig">Euer Tipp:</span> ${g ? `<span class="chip" style="--f:${WAHLFARBE[g]}">${esc(sp.wahl.find(w => w.id === g)?.text || g)}</span>` : '<span class="wenig">keiner</span>'} ${l ? (ok ? '<b class="ok">passt</b>' : '<b class="f">anders</b>') : ''}
+      ${l ? `<div class="loes" style="--f:${WAHLFARBE[l.ok[0]]}">${esc(l.text)}</div>` : ''}</div>`; }).join('')}</div>`;
+    return;
+  }
+  const offen = !!meta.offen;
+  app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2><p class="tuer">Tür: ${esc(sp.tuer)}</p><p class="wenig">${esc(sp.auftrag)}${offen ? '' : ' Eingabe ist gerade geschlossen.'}</p>
+    ${sp.karten.map(k => `<div class="zeile"><p><b>${esc(k.nr)}</b>${esc(k.text)}</p><div class="mini">${sp.wahl.map(w => `<button data-k="${k.id}" data-w="${w.id}" style="--f:${WAHLFARBE[w.id]}" class="${mein[k.id] === w.id ? 'on' : ''}" ${offen && !sende ? '' : 'disabled'}>${esc(w.text.split(':')[0])}</button>`).join('')}</div></div>`).join('')}
+    <p class="wenig">${Object.keys(mein).length} von ${sp.karten.length} getippt. Die Auflösung kommt nach der Pause.</p></div>`;
+  app.querySelectorAll('[data-w]').forEach(b => b.onclick = () => schreibe(`${basis('t')}/sel/${b.dataset.k}`, b.dataset.w));
+}
+
+// Turnier: Karte für Karte. Farbe wählen, melden, die Lehrkraft entscheidet.
+function einzeln(sp) {
+  const id = meta.karte, k = sp.karten.find(x => x.id === id);
+  if (!k) return (app.innerHTML = warten(`${esc(sp.titel)}: Die nächste Karte kommt gleich.`));
+  const mein = IN[id]?.[tisch], urteil = V[id]?.[tisch], aufl = meta.aufl?.s === meta.spiel[ZE()] && meta.aufl.id === id ? meta.aufl : null;
+  const kopfK = `<div class="box"><p class="tuer">Karte ${esc(k.nr)} · ${esc(k.tuer)}</p><p class="karte">${esc(k.text)}</p></div>`;
+  const farbe = g => `<span class="chip" style="--f:${WAHLFARBE[g]}">${esc(sp.wahl.find(w => w.id === g)?.text.split(':')[0] || g)}</span>`;
+  let s;
+  if (urteil?.st === 'ok') s = `<div class="status ok">Richtig, +${sp.punkte.richtig}<small>Ihr habt ${mein ? farbe(mein.sel) : ''} gemeldet.</small></div>`;
+  else if (urteil?.st === 'f') s = `<div class="status f">Leider falsch<small>Ihr habt ${mein ? farbe(mein.sel) : ''} gemeldet.</small></div>`;
+  else if (mein?.at) { const nr = meldungen(IN[id]).findIndex(m => m.t === tisch) + 1; s = `<div class="status gem">Gemeldet als ${nr}.<small>${farbe(mein.sel)} Die Lehrkraft prüft.</small></div>`; }
+  else if (meta.offen && !aufl) {
+    const w = wahl[id];
+    s = `<div class="box"><p class="wenig">${esc(sp.auftrag)}</p><div class="ampel">${sp.wahl.map(x => `<button data-w="${x.id}" style="--f:${WAHLFARBE[x.id]}" class="${w === x.id ? 'on' : ''}">${esc(x.text)}</button>`).join('')}</div>
+      <button class="go melden" id="mel" ${w && !sende ? '' : 'disabled'}>Melden</button></div>`;
+  } else s = `<div class="status warte">Eingabe geschlossen<small>Für diese Karte kann nicht mehr gemeldet werden.</small></div>`;
+  const loes = aufl ? `<div class="box"><h2>Auflösung</h2>${aufl.ok.map(farbe).join(' ')}<div class="loes" style="--f:${WAHLFARBE[aufl.ok[0]]}">${esc(aufl.text)}</div></div>` : '';
+  app.innerHTML = kopfK + s + loes;
+  app.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { wahl[id] = b.dataset.w; render(); });
+  if ($('mel')) $('mel').onclick = () => schreibe(basis(id), { sel: wahl[id], at: st.ts });
+}
+
+// Dienst-Check: alle Karten zuordnen, „Fertig melden“, Schlange, Sperre und Platzpunkte wie in der Cybercrime-Übung.
+function rennen(sp) {
+  const mein = IN.r?.[tisch], v = V.r?.[tisch], kat = Object.values(sp.gruppen)[0].kat;
+  if (v?.st === 'fehler' && v.t !== letzteSperre) { letzteSperre = v.t; entwurf = {}; } // nach einem Fehler sind die Eingaben gelöscht
+  const legende = `<ul class="leg">${kat.map(c => `<li>${esc(c.text)}</li>`).join('')}</ul>`;
+  let s;
+  if (v?.st === 'ok') s = `<div class="status ok">Richtig: Platz ${v.platz}, +${v.pts}<small>Die Norm nennt ihr gleich in der Auflösung. Für jede richtige Norm gibt es einen Bonuspunkt.</small></div>`;
+  else if (v?.st === 'fehler' && v.bis > st.now()) s = `<div class="status f">${v.fb ? `Fehler: ${v.fb.gesamt} ${v.fb.gesamt === 1 ? 'Karte' : 'Karten'} falsch` : 'Fehler'}<small>Sperre <span id="sperre" data-bis="${v.bis}">${fmt((v.bis - st.now()) / 1000)}</span>. Danach neu zuordnen und wieder melden. Ihr stellt euch hinten an.</small></div>`;
+  else if (mein?.at && mein.at > (v?.t || 0)) { const nr = okAnzahl(V.r) + schlange(IN.r, V.r).findIndex(m => m.t === tisch) + 1; s = `<div class="status gem">Gemeldet: Fertig ${nr}<small>Die Lehrkraft prüft in der Reihenfolge der Meldungen.</small></div>`; }
+  else if (!meta.offen) s = `<div class="status warte">Runde gesperrt<small>Die Lehrkraft gibt den ${esc(sp.titel)} gleich frei.</small></div>`;
+  else {
+    const n = sp.karten.filter(k => entwurf[k.id]).length, fertig = n === sp.karten.length;
+    s = `${v?.st === 'fehler' ? `<div class="status f" style="font-size:20px">Letzte Meldung: ${v.fb ? v.fb.gesamt + ' falsch' : 'Fehler'}<small>Neu zuordnen und wieder melden.</small></div>` : ''}
+      <div class="box"><h2>${esc(sp.titel)}</h2><p class="wenig">${esc(sp.auftrag)}</p>${legende}
+      ${sp.karten.map(k => `<div class="zeile"><p><b>${esc(k.nr)}</b>${esc(k.text)}</p><div class="mini">${kat.map(c => `<button data-k="${k.id}" data-c="${c.id}" class="${entwurf[k.id] === c.id ? 'on' : ''}">${esc(c.id)}</button>`).join('')}</div></div>`).join('')}
+      <p class="wenig">${n} von ${sp.karten.length} zugeordnet.</p><button class="go melden" id="fm" ${fertig && !sende ? '' : 'disabled'}>Fertig melden</button></div>`;
+  }
+  app.innerHTML = s;
+  app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { entwurf[b.dataset.k] = b.dataset.c; render(); });
+  if ($('fm')) $('fm').onclick = () => { if (confirm('Fertig melden? Danach könnt ihr nichts mehr ändern.')) schreibe(basis('r'), { sel: { ...entwurf }, at: st.ts }); };
+}
+</script></body></html>

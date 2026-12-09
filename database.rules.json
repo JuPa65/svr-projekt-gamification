@@ -1,0 +1,27 @@
+{
+  "rules": {
+    "k": {
+      "$kid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === 'LEHRKRAFT_UID'",
+        "in": {
+          "$ze": {
+            "$s": {
+              "$slot": {
+                "$t": {
+                  ".write": "auth != null && $t.matches(/^[1-6]$/) && root.child('k/' + $kid + '/meta/offen').val() === true && root.child('k/' + $kid + '/meta/ze').val() === $ze && root.child('k/' + $kid + '/meta/spiel/' + $ze).val() === $s && ($slot === 't' || ($slot === root.child('k/' + $kid + '/meta/karte').val() && !data.child('at').exists()) || ($slot === 'r' && !data.child('at').exists() && root.child('k/' + $kid + '/v/' + $ze + '/' + $s + '/r/' + $t + '/st').val() !== 'ok' && (!root.child('k/' + $kid + '/v/' + $ze + '/' + $s + '/r/' + $t + '/bis').exists() || root.child('k/' + $kid + '/v/' + $ze + '/' + $s + '/r/' + $t + '/bis').val() < now)))",
+                  "sel": {
+                    ".validate": "(newData.isString() && newData.val().length < 12) || newData.hasChildren()",
+                    "$k": { ".validate": "newData.isString() && newData.val().length < 12 && $k.length < 12" }
+                  },
+                  "at": { ".validate": "newData.val() === now" },
+                  "$other": { ".validate": false }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

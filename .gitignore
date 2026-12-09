@@ -18,3 +18,6 @@ desktop.ini
 ~$*
 # Geheimnisse nie ins Repo
 .env
+# Lösungen im Klartext nie ins Repo (nur verschlüsselt als js/loesung.enc.js)
+tools/loesungen.json
+*Loesungen*nicht_auf_GitHub*.json
