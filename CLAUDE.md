@@ -29,7 +29,7 @@ Gruppen 25 bis 29 Personen an Tisch 1 bis 6. Eine ZE dauert 90 Minuten einschlie
 * Rechtliche Aussagen nur mit belegter Primärquelle (Skill rechtspruefung).
 
 ## Wo liegt was
-* Code (dieses Repo, derzeit privat): https://github.com/JuPa65/svr-projekt-gamification
+* Code (dieses Repo, öffentlich seit 15.12.2026, Pages: https://jupa65.github.io/svr-projekt-gamification/): https://github.com/JuPa65/svr-projekt-gamification
 * Projektordner: C:\Users\jpaul\OneDrive\01_Privat\92_KI\1 Projekte\SVR_Projekt_Gamification (später Lösungen im Klartext, nie ins Repo)
 * Obsidian: C:\Users\jpaul\OneDrive\01_Privat\92_KI\5_Obsidian-Vault\60_Projekte\SVR_Projekt_Gamification.md
 * Unterlagen aus dem Chat: C:\Users\jpaul\OneDrive\01_Privat\92_KI\1 Projekte\A_Unterricht_FHSV\03_Staats- und Verfassungsrecht\00 Claude Erarbeitungen und Gamification
@@ -51,7 +51,7 @@ Gruppen 25 bis 29 Personen an Tisch 1 bis 6. Eine ZE dauert 90 Minuten einschlie
 ## Offen
 1. Runden, Karten und Phasenpläne für ZE 3 und 4 aus den Übungsdokumenten ableiten und von Jürgen bestätigen lassen.
 2. Firebase-Projekt für SVR gemeinsam mit Jürgen anlegen (er legt Konto, Kennwort und Lehrkraft-Nutzer selbst an).
-3. Repo auf öffentlich stellen und GitHub Pages einschalten, sobald die erste Seite steht.
+3. Erledigt 15.12.2026: Repo öffentlich, GitHub Pages. Das alte Repo mit der Proton-Adresse in der Geschichte liegt privat als svr-projekt-gamification-alt-privat. Commits nur mit jupa65@users.noreply.github.com (lokal eingestellt).
 
 ## Entschieden von Jürgen am 04.12.2026
 * Firebase: eigenes Projekt für SVR, getrennt von cybercrime-uebung-it.
