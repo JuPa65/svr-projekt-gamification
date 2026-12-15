@@ -36,6 +36,7 @@ export const ZE4 = {
     r1: {
       art: 'rennen', ...RUNDE,
       titel: 'Runde 1: Wer ist gebunden?',
+      kurzthema: 'Drittwirkung', // Kurzthema über dem Spielnamen (Wunsch Jürgen 15.12.2026)
       auftrag: 'Wie wirken die Grundrechte in der Situation? Ordnet jede Karte zu: A, B oder C. Dann „Fertig melden“.',
       gruppen: { g: { titel: 'Wirkung', kat: [
         { id: 'A', text: 'A: Unmittelbare Bindung (Staat oder staatlich beherrschtes Unternehmen handelt)' },
@@ -54,6 +55,7 @@ export const ZE4 = {
     r2: {
       art: 'rennen', ...RUNDE, toleranz: 2, // Jürgen 15.12.2026: in Runde 2 höchstens 2 falsch
       titel: 'Runde 2: Das Einfallstor',
+      kurzthema: 'Drittwirkung', // Kurzthema über dem Spielnamen (Wunsch Jürgen 15.12.2026)
       auftrag: 'Streiten Private, wirken die Grundrechte über die Normen des BGB, vor allem über offene Begriffe (Generalklauseln). Das Gericht muss die Grundrechte dabei als wertsetzende Richtlinien beachten. Welche Norm ist das Einfallstor? Ordnet jede Karte zu, dann „Fertig melden“.',
       gruppen: { g: { titel: 'Norm', kat: [
         { id: 'A', text: 'A: § 138 BGB, „gute Sitten“ (sittenwidriges Rechtsgeschäft ist nichtig)' },
@@ -78,6 +80,7 @@ export const ZE4 = {
     scharnier: {
       art: 'anzeige',
       titel: 'Scharnierfrage: Lüth',
+      kurzthema: 'Drittwirkung', // Kurzthema über dem Spielnamen (Wunsch Jürgen 15.12.2026)
       frage: 'Das Bundesverfassungsgericht im Lüth-Urteil (1958): Wie wirken die Grundrechte, wenn zwei Private vor einem Zivilgericht streiten?',
       antworten: [
         'Unmittelbar: Jeder Private ist wie der Staat an die Grundrechte gebunden.',
@@ -90,6 +93,7 @@ export const ZE4 = {
     r3: {
       art: 'rennen', ...RUNDE,
       titel: 'Runde 3: Mauersteine im Einsatz',
+      kurzthema: 'Schutz und Sicherung', // Kurzthema über dem Spielnamen (Wunsch Jürgen 15.12.2026)
       auftrag: 'Das GG schützt die Grundrechte mit festen Mauersteinen. Welcher Stein greift? Gesucht ist jeweils der Mauerstein, der am genauesten passt. Ordnet jede Karte zu, dann „Fertig melden“.',
       gruppen: { g: { titel: 'Mauerstein', kat: [
         { id: 'A', text: 'A: Art. 1 Abs. 3 GG, Bindung aller drei Gewalten' },

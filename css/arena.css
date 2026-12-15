@@ -66,6 +66,7 @@ main{padding:20px max(4vw,16px) 30px;max-width:1640px;margin:0 auto}
 .games>span{font:600 15px var(--hd);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:4px}
 .games>b,.games>button{font-weight:400;font-size:15px;border:1px solid #2b3954;background:#111a2b;border-radius:8px;padding:8px 12px;min-height:0}
 .games>.on{background:#fff;border-color:#fff;color:#06080d;font-weight:700}
+.games>b small,.games>button small{display:block;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.7;margin-bottom:1px}
 .board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
 @media(max-width:720px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .team{display:grid;grid-template-rows:auto auto auto auto minmax(120px,24vh) auto;gap:6px;position:relative;text-align:center}

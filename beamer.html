@@ -176,18 +176,23 @@ function status(ze, s, sp, t) {
 }
 const chip = (sp, g) => `<span class="chip" style="background:${WAHLFARBE[g] || '#888'}">${esc(sp.wahl?.find(w => w.id === g)?.text.split(':')[0] || g)}</span>`;
 const dot = g => `<span class="dot" style="background:${g ? WAHLFARBE[g] : 'transparent'};${g ? '' : 'border:2px dashed #3a4f73'}"></span>`;
+// Thema-Kasten aus den Überschriften der Infoblätter: vor der ersten Turnierkarte und bei den Fällen
+// Hauptthema (vor dem Doppelpunkt, z. B. Grundrechtsfähigkeit) groß, Unterpunkte klein. Wunsch Jürgen 15.12.2026: Kopf sonst zu groß.
+const themaTeile = sp => { const haupt = [], det = []; for (const x of sp.thema.split(' · ')) { const i = x.indexOf(': '); if (i > 0 && !haupt.includes(x.slice(0, i))) haupt.push(x.slice(0, i)); det.push(i > 0 ? x.slice(i + 2) : x); } return { haupt: haupt.join(' und '), det: det.join(' · ') }; };
+const themaFeld = sp => !sp?.thema ? '' : `<div class="frage" style="margin-bottom:18px"><p class="tuerz">${esc(sp.titel)} · Thema</p><h2>${esc(themaTeile(sp).haupt)}</h2><p class="note" style="font-size:20px;margin:0 0 8px">${esc(themaTeile(sp).det)}</p><p class="note" style="font-size:18px">${esc(sp.auftrag)}${sp.verteilung ? '<br>' + esc(sp.verteilung) : ''}</p>${sp.faelle ? `<ol>${sp.faelle.map(f => `<li><b>${esc(f.nr)}</b><span>${esc(f.text)}</span></li>`).join('')}</ol>` : ''}</div>`;
 // Großes Feld über der Tafel: Scharnierfrage, aktuelle Turnierkarte oder Einstieg
 function feld(ze, s, sp) {
+  if (sp?.art === 'hand' && sp.thema) return themaFeld(sp);
   if (sp?.art === 'anzeige') return `<div class="frage"><h2>${esc(sp.frage)}</h2><ol>${sp.antworten.map((a, i) => `<li><b>${i + 1}</b><span>${esc(a)}</span></li>`).join('')}</ol><p class="note">${esc(sp.hinweis || 'Alle zeigen gleichzeitig mit den Fingern 1 bis ' + sp.antworten.length + '.')}</p></div>`;
   if (sp?.art === 'einzeln') {
-    const k = sp.karten.find(x => x.id === meta.karte); if (!k) return '';
+    const k = sp.karten.find(x => x.id === meta.karte); if (!k) return themaFeld(sp);
     const a = meta.aufl?.s === s && meta.aufl.id === k.id ? meta.aufl : null, n = meldungen(IN?.[ze]?.[s]?.[k.id]).length;
-    return `<div class="frage" style="margin-bottom:18px"><p class="tuerz">Karte ${esc(k.nr)} · ${esc(k.tuer)}</p><h2>${esc(k.text)}</h2>
+    return `<div class="frage" style="margin-bottom:18px">${sp.thema ? `<p class="note" style="font-size:16px;margin:0 0 4px">Thema: ${esc(themaTeile(sp).haupt)}</p>` : ''}<p class="tuerz">Karte ${esc(k.nr)} · ${esc(k.tuer)}</p><h2>${esc(k.text)}</h2>
       ${a ? `<div>${a.ok.map(g => chip(sp, g)).join('')}</div><div class="loesb" style="--f:${WAHLFARBE[a.ok[0]]}">${esc(a.text)}</div>` : `<p class="note" style="font-size:18px">${meta.offen ? 'Antippen und melden. ' : 'Eingabe geschlossen. '}${n} von ${IDS.length} Tischen gemeldet.</p>`}</div>`;
   }
   if (sp?.art === 'tipp') {
     const T = IN?.[ze]?.[s]?.t || {}, a = meta.aufl?.s === s ? meta.aufl : null;
-    if (!a) return `<div class="frage"><p class="tuerz">Tür: ${esc(sp.tuer)}</p><h2>${esc(sp.titel)}</h2><ol>${sp.karten.map(k => `<li><b>${esc(k.nr)}</b><span>${esc(k.text)}</span></li>`).join('')}</ol><p class="note" style="font-size:18px">${meta.offen ? 'Je Person tippen: Grün rein, Gelb andere Tür, Rot bleibt draußen.' : 'Eingabe geschlossen.'} ${IDS.filter(t => Object.keys(T[t]?.sel || {}).length).length} von ${IDS.length} Tischen haben getippt.</p></div>`;
+    if (!a) return `<div class="frage"><p class="tuerz">Tür: ${esc(sp.tuer)}</p><h2>${esc(sp.titel)}</h2>${sp.thema ? `<p class="note" style="font-size:16px">Thema: ${esc(themaTeile(sp).haupt)}</p>` : ''}<ol>${sp.karten.map(k => `<li><b>${esc(k.nr)}</b><span>${esc(k.text)}</span></li>`).join('')}</ol><p class="note" style="font-size:18px">${meta.offen ? 'Je Person tippen: Grün rein, Gelb andere Tür, Rot bleibt draußen.' : 'Eingabe geschlossen.'} ${IDS.filter(t => Object.keys(T[t]?.sel || {}).length).length} von ${IDS.length} Tischen haben getippt.</p></div>`;
     return `<div class="frage"><p class="tuerz">Tür: ${esc(sp.tuer)} · Eure Tipps und die Auflösung</p><div class="scroll"><table class="tipps"><thead><tr><th class="n">Person</th>${IDS.map(t => `<th style="color:${TISCHE[t].farbe}">${esc(tischName(meta, t))}</th>`).join('')}<th>Lösung</th></tr></thead><tbody>
       ${sp.karten.map(k => `<tr><td class="n"><b>${esc(k.nr)}.</b> ${esc(k.text)}<br><span class="muted" style="font-size:15px">${esc(a.karten?.[k.id]?.text || '')}</span></td>${IDS.map(t => `<td>${dot(T[t]?.sel?.[k.id])}</td>`).join('')}<td>${(a.karten?.[k.id]?.ok || []).map(dot).join(' ')}</td></tr>`).join('')}</tbody></table></div></div>`;
   }
@@ -202,7 +207,7 @@ function feld(ze, s, sp) {
 }
 function zeichneSpiel(ze, z) {
   const s = meta.spiel?.[ze] || z.reihenfolge[0], sp = z.spiele[s];
-  $('games').innerHTML = '<span>Wertung</span>' + z.reihenfolge.filter(k => hatPunkte(z.spiele[k])).map(k => `<b class="${k === s ? 'on' : ''}">${esc(z.spiele[k].titel)}</b>`).join('');
+  $('games').innerHTML = '<span>Wertung</span>' + z.reihenfolge.filter(k => hatPunkte(z.spiele[k])).map(k => `<b class="${k === s ? 'on' : ''}">${z.spiele[k].kurzthema ? `<small>${esc(z.spiele[k].kurzthema)}</small>` : ''}${esc(z.spiele[k].titel)}</b>`).join('');
   const f = feld(ze, s, sp);
   $('frage').hidden = !f; $('frage').innerHTML = f; $('board').hidden = !hatPunkte(sp);
   if ($('code').textContent !== kid) { $('code').textContent = kid; const q = qrcode(0, 'M'); q.addData(teamUrl()); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 1, scalable: true }); }

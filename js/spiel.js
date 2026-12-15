@@ -20,7 +20,7 @@ export function knoepfe(sp) {
   if (sp.art === 'rennen') return [
     { id: 'platz', text: 'Platzpunkt von Hand', punkte: 1, max: sp.platzpunkte[0] },
     { id: 'b', text: sp.bonus.text, punkte: sp.bonus.punkte },
-    { id: 'j', text: 'Joker', punkte: -1, max: 1 },
+    { id: 'j', text: 'Joker (Tipp der Lehrkraft)', punkte: -1, max: 1 }, // Entscheidung Jürgen 15.12.2026: Joker gilt, einmal je Runde
   ];
   return [];
 }

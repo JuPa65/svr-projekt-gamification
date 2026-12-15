@@ -185,14 +185,14 @@ function renderIntern() {
     mitte = `<div class="card"><h2>Gesamtwertung ${ZE_SPANNE}</h2>${tabelle()}<div class="btns" style="margin-top:14px"><button class="go" id="bFeier">Siegerehrung am Beamer</button></div>
       <p class="hinweis" style="margin-top:12px">Fanfare, Applaus und Konfetti laufen am Beamer, wenn dort der Ton eingeschaltet ist.</p></div>${undo}`;
   } else {
-    const games = `<div class="games"><span>Spiel</span>${z.reihenfolge.map(k => `<button data-s="${k}" class="${k === s ? 'on' : ''}">${esc(z.spiele[k].titel)}</button>`).join('')}</div>`;
+    const games = `<div class="games"><span>Spiel</span>${z.reihenfolge.map(k => `<button data-s="${k}" class="${k === s ? 'on' : ''}">${z.spiele[k].kurzthema ? `<small>${esc(z.spiele[k].kurzthema)}</small>` : ''}${esc(z.spiele[k].titel)}</button>`).join('')}</div>`;
     let info = '';
-    if (sp.art === 'anzeige') info = `<div class="card"><h3>${esc(sp.titel)}</h3><p>${esc(sp.frage)}</p><ol class="fr">${sp.antworten.map(a => `<li>${esc(a)}</li>`).join('')}</ol><p class="hinweis" style="margin-top:12px">Steht jetzt groß am Beamer. Antwort mit den Fingern 1 bis ${sp.antworten.length}. Keine Punkte.${sp.hinweis ? ' ' + esc(sp.hinweis) : ''}</p></div>`;
+    if (sp.art === 'anzeige') info = `<div class="card"><h3>${esc(sp.titel)}</h3><p>${esc(sp.frage)}</p><ol class="fr">${sp.antworten.map(a => `<li>${esc(a)}</li>`).join('')}</ol><p class="hinweis" style="margin-top:12px">Steht jetzt groß am Beamer. Antwort mit den Fingern 1 bis ${sp.antworten.length}. Keine Punkte.${sp.hinweis ? ' ' + esc(sp.hinweis) : ''}</p>${LOES?.[ze]?.[s]?.text ? `<p style="font-size:19px;line-height:1.4;margin:12px 0 0">Lösung: ${esc(LOES[ze][s].text)}</p>` : '<p class="hinweis">Lösung nicht geladen.</p>'}</div>`;
     else if (sp.art === 'tipp') info = panelTipp(ze, s, sp);
     else {
       const zusatz = sp.art === 'einzeln' ? 'Richtig und Falsch vergibst du oben je Meldung. Hier zählst du die Begründungen.'
-        : sp.art === 'rennen' ? 'Platzpunkte kommen oben über „Richtig“. Hier zählst du den Bonus (' + sp.bonus.text + ') und den Joker.' : '';
-      const hinweis = [sp.art === 'einzeln' || sp.art === 'rennen' ? '' : sp.auftrag, sp.verteilung, zusatz].filter(Boolean).map(esc).join('<br>');
+        : sp.art === 'rennen' ? 'Platzpunkte kommen oben über „Richtig“. Hier zählst du den Bonus (' + sp.bonus.text + ') und den Joker: Ruft ein Tisch „Joker“, gibst du einen Tipp und klickst beim Joker auf Plus. Das zieht 1 Punkt ab, einmal je Runde.' : '';
+      const hinweis = [sp.art === 'einzeln' || sp.art === 'rennen' || !sp.thema ? '' : 'Thema: ' + sp.thema, sp.art === 'einzeln' || sp.art === 'rennen' ? '' : sp.auftrag, sp.verteilung, zusatz].filter(Boolean).map(esc).join('<br>');
       const stand = IDS.map(t => standPunkte(P, ze, t)), best = Math.max(...stand), kn = knoepfe(sp);
       const kts = IDS.map((t, i) => { const T = TISCHE[t]; return `<div class="kt ${best > 0 && stand[i] === best ? 'lead' : ''}" style="--c:${T.farbe};--on:${T.auf}">
         <div class="kth">${wappen(t)}<div><small>Tisch ${t}${rolle(sp, t) ? ', ' + rolle(sp, t) : ''}</small><b>${esc(tischName(meta, t))}</b></div><strong>${stand[i]}</strong></div>
@@ -271,7 +271,7 @@ function panelEinzeln(ze, s, sp) {
         : '<tr><td class="n" colspan="5">Noch keine Meldung.</td></tr>'}</tbody></table></div>
       <p class="hinweis" style="margin-top:8px">${M.length} von ${IDS.length} Tischen gemeldet. Richtig gibt +${sp.punkte.richtig}.</p>`;
   }
-  return `<div class="card"><div class="btns" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(sp.titel)}</h3><button class="sm warn" id="bAllesReset">Ganzes ${esc(sp.titel)} zurücksetzen</button></div><div class="games" style="margin:12px 0">${karten}</div>${body}</div>`;
+  return `<div class="card"><div class="btns" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(sp.titel)}</h3><button class="sm warn" id="bAllesReset">Ganzes ${esc(sp.titel)} zurücksetzen</button></div>${sp.thema ? `<p class="hinweis" style="margin:8px 0 0">Thema: ${esc(sp.thema)}</p>` : ''}<div class="games" style="margin:12px 0">${karten}</div>${body}</div>`;
 }
 async function urteilEinzeln(ze, s, id, t, neu) {
   const alt = VA?.[ze]?.[s]?.[id]?.[t]?.st; if (alt === neu) return;

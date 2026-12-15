@@ -111,11 +111,14 @@ function zeichne() {
   if (sp.art === 'tipp') return tipp(sp);
   if (sp.art === 'einzeln') return einzeln(sp);
   if (sp.art === 'rennen') return rennen(sp);
-  if (sp.art === 'anzeige') return (app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2><p class="karte">${esc(sp.frage)}</p><ol class="leg" style="margin-top:12px;font-size:18px;color:var(--ink)">${sp.antworten.map((a, i) => `<li><b style="color:var(--zc)">${i + 1}</b><span>${esc(a)}</span></li>`).join('')}</ol><p class="wenig" style="margin-top:12px">${esc(sp.hinweis || 'Antwort mit den Fingern 1 bis ' + sp.antworten.length + ', nicht am Gerät.')}</p></div>`);
+  if (sp.art === 'anzeige') return (app.innerHTML = `<div class="box">${kurzZ(sp)}<h2>${esc(sp.titel)}</h2><p class="karte">${esc(sp.frage)}</p><ol class="leg" style="margin-top:12px;font-size:18px;color:var(--ink)">${sp.antworten.map((a, i) => `<li><b style="color:var(--zc)">${i + 1}</b><span>${esc(a)}</span></li>`).join('')}</ol><p class="wenig" style="margin-top:12px">${esc(sp.hinweis || 'Antwort mit den Fingern 1 bis ' + sp.antworten.length + ', nicht am Gerät.')}</p></div>`);
   if (sp.faelle?.some(f => f.sv)) return faelle(sp);
   app.innerHTML = warten(`${esc(sp.titel)}: keine Eingabe am Gerät.`);
 }
 const warten = txt => `<div class="status warte">Bitte warten<small>${txt}</small></div>`;
+// Thema des Spiels aus den Überschriften der Infoblätter
+const kurzZ = sp => sp.kurzthema && !sp.thema ? `<p class="tuer" style="margin:0 0 2px">${esc(sp.kurzthema)}</p>` : '';
+const themaZ = sp => sp.thema ? `<p class="wenig" style="color:inherit;margin:4px 0"><b>Thema:</b> ${esc(sp.thema)}</p>` : '';
 // Platzlos: verdeckte Kacheln, eine antippen, sie deckt den Tisch auf. Verteilt gleichmäßig (Tisch mit den wenigsten Losen, bei Gleichstand zufällig).
 // shortcut: zwei gleichzeitige Züge können denselben Tisch treffen (höchstens eine Person mehr), bei Bedarf über eine Transaktion lösen
 function losKarte() {
@@ -152,7 +155,7 @@ function tipp(sp) {
     return;
   }
   const offen = !!meta.offen;
-  app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2><p class="tuer">Tür: ${esc(sp.tuer)}</p><p class="wenig">${esc(sp.auftrag)}${offen ? '' : ' Eingabe ist gerade geschlossen.'}</p>
+  app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2>${themaZ(sp)}<p class="tuer">Tür: ${esc(sp.tuer)}</p><p class="wenig">${esc(sp.auftrag)}${offen ? '' : ' Eingabe ist gerade geschlossen.'}</p>
     ${sp.karten.map(k => `<div class="zeile"><p><b>${esc(k.nr)}</b>${esc(k.text)}</p><div class="mini">${sp.wahl.map(w => `<button data-k="${k.id}" data-w="${w.id}" style="--f:${WAHLFARBE[w.id]}" class="${mein[k.id] === w.id ? 'on' : ''}" ${offen && !sende ? '' : 'disabled'}>${esc(w.text.split(':')[0])}</button>`).join('')}</div></div>`).join('')}
     <p class="wenig">${Object.keys(mein).length} von ${sp.karten.length} getippt. Die Auflösung kommt später.</p></div>`;
   app.querySelectorAll('[data-w]').forEach(b => b.onclick = () => schreibe(`${basis('t')}/sel/${b.dataset.k}`, b.dataset.w));
@@ -162,18 +165,18 @@ function tipp(sp) {
 function faelle(sp) {
   const meine = sp.faelle.filter(f => !f.tische && f.anklage === undefined || f.tische?.includes(tisch) || [f.anklage, f.verteidigung, f.gericht].includes(tisch));
   const rolle = f => f.anklage === tisch ? 'Ihr seid die Anklage: Der Verzicht ist wirksam.' : f.verteidigung === tisch ? 'Ihr seid die Verteidigung: Der Verzicht ist unwirksam.' : f.gericht === tisch ? 'Ihr seid das Gericht: Ihr prüft beide Seiten und urteilt.' : '';
-  app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2><p class="wenig">${esc(sp.auftrag)}</p></div>${(meine.length ? meine : sp.faelle).map(f => `<div class="box"><p class="tuer">Fall ${esc(f.nr)} · ${esc(f.text)}</p>${rolle(f) ? `<p><b>${esc(rolle(f))}</b></p>` : ''}<p class="karte" style="font-size:18px">${esc(f.sv)}</p>${(f.normen || []).map(([n, t]) => `<p class="wenig"><b>${esc(n)}</b>: ${esc(t)}</p>`).join('')}</div>`).join('')}<p class="wenig">Keine Eingabe am Gerät. Punkte vergibt die Lehrkraft.</p>`;
+  app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2>${themaZ(sp)}<p class="wenig">${esc(sp.auftrag)}</p></div>${(meine.length ? meine : sp.faelle).map(f => `<div class="box"><p class="tuer">Fall ${esc(f.nr)} · ${esc(f.text)}</p>${rolle(f) ? `<p><b>${esc(rolle(f))}</b></p>` : ''}<p class="karte" style="font-size:18px">${esc(f.sv)}</p>${(f.normen || []).map(([n, t]) => `<p class="wenig"><b>${esc(n)}</b>: ${esc(t)}</p>`).join('')}</div>`).join('')}<p class="wenig">Keine Eingabe am Gerät. Punkte vergibt die Lehrkraft.</p>`;
 }
 
 // Turnier: Karte für Karte. Farbe wählen, melden, die Lehrkraft entscheidet.
 function einzeln(sp) {
   const id = meta.karte, k = sp.karten.find(x => x.id === id);
-  if (!k) return (app.innerHTML = warten(`${esc(sp.titel)}: Die nächste Karte kommt gleich.`));
+  if (!k) return (app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2>${themaZ(sp)}<p class="wenig">${esc(sp.auftrag)}</p></div>` + warten('Die nächste Karte kommt gleich.'));
   const mein = IN[id]?.[tisch], urteil = V[id]?.[tisch], aufl = meta.aufl?.s === meta.spiel[ZE()] && meta.aufl.id === id ? meta.aufl : null;
-  const kopfK = `<div class="box"><p class="tuer">Karte ${esc(k.nr)} · ${esc(k.tuer)}</p><p class="karte">${esc(k.text)}</p></div>`;
+  const kopfK = `<div class="box"><p class="tuer">Karte ${esc(k.nr)} · ${esc(k.tuer)}</p><p class="karte">${esc(k.text)}</p>${themaZ(sp)}</div>`;
   const farbe = g => `<span class="chip" style="--f:${WAHLFARBE[g]}">${esc(sp.wahl.find(w => w.id === g)?.text.split(':')[0] || g)}</span>`;
   let s;
-  if (urteil?.st === 'ok') s = `<div class="status ok">Richtig, +${sp.punkte.richtig}<small>Ihr habt ${mein ? farbe(mein.sel) : ''} gemeldet.</small></div>`;
+  if (urteil?.st === 'ok') s = `<div class="status ok">Richtig, +${sp.punkte.richtig} ${sp.punkte.richtig === 1 ? 'Punkt' : 'Punkte'}<small>Ihr habt ${mein ? farbe(mein.sel) : ''} gemeldet.</small></div>`;
   else if (urteil?.st === 'f') s = `<div class="status f">Leider falsch<small>Ihr habt ${mein ? farbe(mein.sel) : ''} gemeldet.</small></div>`;
   else if (mein?.at) { const nr = meldungen(IN[id]).findIndex(m => m.t === tisch) + 1; s = `<div class="status gem">Gemeldet als ${nr}.<small>${farbe(mein.sel)} Die Lehrkraft prüft.</small></div>`; }
   else if (meta.offen && !aufl) {
@@ -201,7 +204,7 @@ function rennen(sp) {
   else {
     const n = sp.karten.filter(k => entwurf[k.id]).length, fertig = n === sp.karten.length;
     s = `${v?.st === 'fehler' ? `<div class="status f" style="font-size:20px">Letzte Meldung: ${v.fb ? v.fb.gesamt + ' falsch' : 'Fehler'}<small>Neu zuordnen und wieder melden.</small></div>` : ''}
-      <div class="box"><h2>${esc(sp.titel)}</h2><p class="wenig">${esc(sp.auftrag)}</p>${legende}
+      <div class="box">${kurzZ(sp)}<h2>${esc(sp.titel)}</h2><p class="wenig">${esc(sp.auftrag)}</p><p class="wenig">Joker: Einmal je Runde gibt euch die Lehrkraft auf Zuruf einen Tipp. Das kostet 1 Punkt.</p>${legende}
       ${sp.karten.map(k => `<div class="zeile"><p><b>${esc(k.nr)}</b>${esc(k.text)}</p><div class="katw">${kat.map(c => `<button data-k="${k.id}" data-c="${c.id}" class="${entwurf[k.id] === c.id ? 'on' : ''}"><b>${esc(c.id)}</b><span>${esc(ohneB(c.text))}</span></button>`).join('')}</div></div>`).join('')}
       <p class="wenig">${n} von ${sp.karten.length} zugeordnet.</p><button class="go melden" id="fm" ${fertig && !sende ? '' : 'disabled'}>Fertig melden</button></div>`;
   }

@@ -42,6 +42,9 @@ export const ZE5 = {
     einstieg: {
       art: 'tipp',
       titel: 'Einstieg: Wer darf rein?',
+      kurzthema: 'Grundrechtsfähigkeit', // Kurzthema über dem Spielnamen (Wunsch Jürgen 15.12.2026)
+      // Thema: Überschriften der Infoblätter (Wunsch Jürgen 15.12.2026)
+      thema: 'Grundrechtsfähigkeit: Jedermannrechte und Deutschengrundrechte',
       tuer: 'Art. 8 GG: Versammlung',
       auftrag: 'Vor dieser Tür steht Art. 8 GG. Wer darf hinein? Je Person 20 Sekunden beraten, dann eine Karte wählen.',
       wahl: AMPEL,
@@ -59,6 +62,9 @@ export const ZE5 = {
     turnier: {
       art: 'einzeln',
       titel: 'Türsteher-Turnier',
+      kurzthema: 'Grundrechtsfähigkeit', // Kurzthema über dem Spielnamen (Wunsch Jürgen 15.12.2026)
+      // Thema: Überschriften der Infoblätter (Wunsch Jürgen 15.12.2026)
+      thema: 'Grundrechtsfähigkeit: Jedermannrechte und Deutschengrundrechte · Juristische Personen des Privatrechts · Juristische Personen des öffentlichen Rechts',
       auftrag: 'Wer darf durch die Tür? 20 Sekunden beraten, dann die Farbe antippen und melden.',
       sekunden: 100,
       punkte: { richtig: 1, begruendung: 1 },
@@ -77,6 +83,9 @@ export const ZE5 = {
     bonus: {
       art: 'einzeln',
       titel: 'Bonuskarten 8 und 9',
+      kurzthema: 'Grundrechtsfähigkeit', // Kurzthema über dem Spielnamen (Wunsch Jürgen 15.12.2026)
+      // Thema: Überschriften der Infoblätter (Wunsch Jürgen 15.12.2026)
+      thema: 'Grundrechtsfähigkeit: Beginn und Ende des Grundrechtsschutzes',
       auftrag: 'Wer darf durch die Tür? 20 Sekunden beraten, dann die Farbe antippen und melden.',
       sekunden: 100,
       punkte: { richtig: 1, begruendung: 1 },
@@ -92,6 +101,9 @@ export const ZE5 = {
     faelle: {
       art: 'hand',
       titel: 'Fälle 1 bis 4',
+      kurzthema: 'Grundrechtsfähigkeit und -mündigkeit', // Kurzthema über dem Spielnamen (Wunsch Jürgen 15.12.2026)
+      // Thema: Überschriften der Infoblätter (Wunsch Jürgen 15.12.2026)
+      thema: 'Grundrechtsfähigkeit: Jedermannrechte und Deutschengrundrechte · Grundrechtsmündigkeit: Die flexible Altersgrenze',
       auftrag: 'Zu zweit: Grundrecht benennen, prüfen, wer Träger ist und ob die Person das Grundrecht selbst ausüben kann, Ergebnis mit Begründung festhalten. Am Tisch übernimmt ein Paar den ersten, ein anderes Paar den zweiten Fall.',
       verteilung: 'Tisch 1 bis 3: Fall 1 und 3. Tisch 4 bis 6: Fall 2 und 4.',
       faelle: [
@@ -110,6 +122,7 @@ export const ZE5 = {
     scharnier: {
       art: 'anzeige',
       titel: 'Scharnierfrage',
+      kurzthema: 'Grundrechtsfähigkeit', // Kurzthema über dem Spielnamen (Wunsch Jürgen 15.12.2026)
       frage: 'Die Stadt Saarlouis klagt gegen ein Landesgesetz und beruft sich auf ihr Eigentum (Art. 14 GG). Warum ist der persönliche Schutzbereich nicht eröffnet?',
       antworten: [
         'Art. 14 GG schützt nur Menschen.',
