@@ -200,7 +200,7 @@ function rennen(sp) {
   if (v?.st === 'ok') s = `<div class="status ok">Richtig: Platz ${v.platz}, +${v.pts} ${v.pts === 1 ? 'Punkt' : 'Punkte'}<small>Bonus: Wer in der Auflösung eine Karte richtig begründet, bekommt +${sp.bonus.punkte} ${sp.bonus.punkte === 1 ? 'Punkt' : 'Punkte'}.</small></div>`;
   else if (v?.st === 'fehler' && v.bis > st.now()) s = `<div class="status f">${v.fb ? `Fehler: ${v.fb.gesamt} ${v.fb.gesamt === 1 ? 'Karte' : 'Karten'} falsch` : 'Fehler'}<small>Sperre <span id="sperre" data-bis="${v.bis}">${fmt((v.bis - st.now()) / 1000)}</span>. Danach neu zuordnen und wieder melden. Ihr stellt euch hinten an.</small></div>`;
   else if (mein?.at && mein.at > (v?.t || 0)) { const nr = okAnzahl(V.r) + schlange(IN.r, V.r).findIndex(m => m.t === tisch) + 1; s = `<div class="status gem">Gemeldet: Fertig ${nr}<small>Die Lehrkraft prüft in der Reihenfolge der Meldungen.</small></div>`; }
-  else if (!meta.offen) s = `<div class="status warte">Runde gesperrt<small>Die Lehrkraft gibt den ${esc(sp.titel)} gleich frei.</small></div>`;
+  else if (!meta.offen) s = `<div class="status warte">Runde gesperrt<small>Die Lehrkraft gibt „${esc(sp.titel)}“ gleich frei.</small></div>`;
   else {
     const n = sp.karten.filter(k => entwurf[k.id]).length, fertig = n === sp.karten.length;
     s = `${v?.st === 'fehler' ? `<div class="status f" style="font-size:20px">Letzte Meldung: ${v.fb ? v.fb.gesamt + ' falsch' : 'Fehler'}<small>Neu zuordnen und wieder melden.</small></div>` : ''}
