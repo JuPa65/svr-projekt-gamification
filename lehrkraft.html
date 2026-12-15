@@ -239,7 +239,8 @@ function renderIntern() {
 }
 
 // ---------- Spiele mit Eingabe am Gerät ----------
-const kreis = g => `<span title="${esc(g)}" style="display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-3px;background:${WAHLFARBE[g] || '#888'}"></span>`;
+const kreisPx = (g, px) => `<span title="${esc(g)}" style="display:inline-block;width:${px}px;height:${px}px;border-radius:50%;vertical-align:-3px;background:${WAHLFARBE[g] || '#888'}"></span>`;
+const kreis = g => kreisPx(g, 18); // ohne zweiten Parameter, weil kreis auch direkt in .map() steht
 const wahlText = (sp, g) => esc(sp.wahl?.find(w => w.id === g)?.text.split(':')[0] || g || '');
 
 // Einstieg: Tipps ohne Punkte, nach der Pause Auflösung neben den Tipps
@@ -263,7 +264,7 @@ function panelEinzeln(ze, s, sp) {
       <div class="btns"><button id="bOffen" class="${meta.offen ? '' : 'go'}">${meta.offen ? 'Eingabe schließen' : 'Eingabe öffnen'}</button>
       ${l && offenOhne ? '<button id="bAlle">Vorschläge für alle übernehmen</button>' : ''}
       <button id="bAufl" class="${aufl ? '' : 'go'}" ${l ? '' : 'disabled title="Erst die Lösung laden"'}>${aufl ? 'Auflösung ausblenden' : 'Auflösung zeigen'}</button><button id="bReset">Karte zurücksetzen</button></div>
-      ${l ? `<p class="hinweis" style="margin-top:10px">Lösung: ${l.ok.map(kreis).join(' ')} ${esc(l.text)}</p>` : '<p class="hinweis" style="margin-top:10px">Ohne geladene Lösung entscheidest du ohne Vorschlag.</p>'}
+      ${l ? `<p style="font-size:19px;line-height:1.4;margin:12px 0">Lösung: ${l.ok.map((g, i) => `${kreisPx(g, 22)} <b>${wahlText(sp, g)}</b>${i ? ' (vertretbar)' : ''}`).join(', ')}<br>${esc(l.text)}</p>` : '<p class="hinweis" style="margin-top:10px">Ohne geladene Lösung entscheidest du ohne Vorschlag.</p>'}
       <div class="scroll"><table><thead><tr><th class="n">Nr.</th><th class="n">Tisch</th><th class="n">Meldung</th><th class="n">Vorschlag</th><th>Urteil</th></tr></thead><tbody>
       ${M.length ? M.map((m, i) => { const u = Vv[id]?.[m.t]?.st, vor = l ? (l.ok.includes(m.sel) ? '<b style="color:#22c55e">richtig</b>' : '<b style="color:var(--err)">falsch</b>') : '';
         return `<tr><td class="n">${i + 1}.</td><td class="n">${esc(tischName(meta, m.t))}</td><td class="n">${kreis(m.sel)} ${wahlText(sp, m.sel)}</td><td class="n">${vor}</td><td><button class="sm ${u === 'ok' ? 'go' : ''}" data-ur="${m.t}" data-st="ok">Richtig</button> <button class="sm ${u === 'f' ? 'warn' : ''}" data-ur="${m.t}" data-st="f">Falsch</button></td></tr>`; }).join('')
