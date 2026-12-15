@@ -4,6 +4,12 @@
       "$kid": {
         ".read": "auth != null",
         ".write": "auth != null && auth.uid === 'LEHRKRAFT_UID'",
+        "los": {
+          "$id": {
+            ".write": "auth != null && !data.exists() && root.child('k/' + $kid + '/meta/los').val() === true",
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 6 && $id.length < 24"
+          }
+        },
         "in": {
           "$ze": {
             "$s": {

@@ -36,6 +36,12 @@ body{font-size:18px}
 .wenig{font-size:15px;color:var(--muted)}
 .leg{margin:0;padding-left:0;list-style:none;font-size:15px;color:var(--muted)}
 .leg li{margin:3px 0}
+.leg li{display:flex;gap:12px;align-items:baseline}.leg li>b{flex:0 0 1.4em;font-weight:800;font-size:1.15em;color:var(--ink)}
+.loswahl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.loswahl button{min-height:90px;font:800 44px var(--hd);background:linear-gradient(135deg,#1e293b,#0f172a);border:3px solid #3a4f73;color:#94a3b8}
+.katw{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:5px}
+.katw button{display:flex;flex-direction:row;align-items:center;gap:8px;text-align:left;min-height:0;border:2px solid #3a4f73;background:transparent;color:var(--ink);padding:4px 8px;font-size:12px;font-weight:500;line-height:1.15;text-transform:none}
+.katw button b{font:800 18px var(--hd);flex:0 0 auto}
+.katw button.on{background:#facc15;border-color:#facc15;color:#06080d}
 .loes{border-left:6px solid var(--f,#22c55e);padding:8px 12px;background:#03050a;border-radius:8px;margin-top:10px;font-size:16px;line-height:1.4}
 .chip{display:inline-block;padding:2px 10px;border-radius:999px;font:800 15px var(--hd);text-transform:uppercase;background:var(--f,#3a4f73);color:#06080d}
 .wechsel{background:none;border:0;color:var(--muted);text-decoration:underline;min-height:0;padding:4px 0;font-size:14px}
@@ -46,22 +52,24 @@ body{font-size:18px}
 // Team-Seite: ein Gerät je Tisch. Schreibt nur die eigene Eingabe, kennt keine Lösungen.
 import { openStore, esc, IS_DEMO } from './js/store.js';
 import { IDS, TISCHE, tischName, wappen } from './js/tische.js';
-import { ZEN, WAHLFARBE, schlange, meldungen, okAnzahl, uhrVon, uhrRest, fmt } from './js/spiel.js';
+import { ZEN, ERSTE_ZE, kachel, bewerte, WAHLFARBE, schlange, meldungen, okAnzahl, uhrVon, uhrRest, fmt } from './js/spiel.js';
 const $ = id => document.getElementById(id), app = $('app');
 const kid = (new URLSearchParams(location.search).get('k') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const TKEY = 'svr-tisch-' + kid;
 let st, meta = null, IN = {}, V = {}, pfad = '', offs = [], tisch = Number(sessionStorage.getItem(TKEY)) || 0;
-let wahl = {}, entwurf = {}, letzteSperre = 0, sende = false;
+let wahl = {}, entwurf = {}, letzteSperre = 0, sende = false, LOS = {};
+const LKEY = 'svr-los-' + kid, LS = IS_DEMO ? sessionStorage : localStorage; // Demo: jeder Tab ist eine eigene Person // eigenes Los bleibt auf dem Gerät gespeichert, kein zweites Ziehen
 
 if (!kid) app.innerHTML = '<div class="box"><h2>Kein Kurscode</h2><p>Bitte den QR-Code am Beamer scannen.</p></div>';
 else (async () => {
   st = await openStore();
   try { await st.anon(); } catch (e) { app.innerHTML = `<div class="box"><h2>Keine Verbindung</h2><p>${esc(e.message || e)}</p></div>`; return; }
   st.on(`k/${kid}/meta`, v => { meta = v; rewire(); render(); });
+  st.on(`k/${kid}/los`, v => { LOS = v || {}; const m = JSON.parse(LS.getItem(LKEY) || 'null'); if (m && !LOS[m.id]) LS.removeItem(LKEY); if (!tisch || meta?.los) render(); }); // nach „Lose zurücksetzen“ darf das Gerät neu losen
   setInterval(takt, 500);
 })();
 
-const ZE = () => meta?.ze || 'ze5';
+const ZE = () => meta?.ze || ERSTE_ZE;
 const SP = () => ZEN[ZE()].spiele[meta?.spiel?.[ZE()]];
 // Nur das laufende Spiel abonnieren
 function rewire() {
@@ -77,7 +85,7 @@ async function schreibe(p, v) { sende = true; try { await st.set(p, v); } catch 
 function kopf() {
   if (!tisch || !meta) { $('top').innerHTML = ''; return; }
   const T = TISCHE[tisch];
-  $('top').innerHTML = `<header class="top" style="--c:${T.farbe}">${wappen(tisch)}<div><b>${esc(tischName(meta, tisch))}</b><small>Tisch ${tisch} · ${ZEN[ZE()].kurz}${IS_DEMO ? ' · DEMO' : ''}</small><br><button class="wechsel" id="tw">Tisch wechseln</button></div><div class="uhr" id="uhr"></div></header>`;
+  $('top').innerHTML = `<header class="top" style="--c:${T.farbe}">${wappen(tisch)}<div><b>${esc(tischName(meta, tisch))}</b><small>Tisch ${tisch}${IS_DEMO ? ' · DEMO' : ''}</small><br><button class="wechsel" id="tw">Tisch wechseln</button></div><div class="uhr" id="uhr"></div></header>`;
   $('tw').onclick = () => { if (confirm('Anderen Tisch wählen?')) { tisch = 0; sessionStorage.removeItem(TKEY); render(); } };
   takt();
 }
@@ -97,35 +105,64 @@ function zeichne() {
   if (!meta) { $('top').innerHTML = ''; app.innerHTML = `<div class="box"><h2>Kurs ${esc(kid)} nicht gefunden</h2><p>Bitte den QR-Code am Beamer noch einmal scannen.</p></div>`; return; }
   if (!tisch) return tischWahl();
   kopf();
+  if (meta.los) { app.innerHTML = losKarte() + warten('Losen läuft. Das Spiel startet, wenn die Lehrkraft das Losen schließt.'); app.querySelectorAll('[data-los]').forEach(b => b.onclick = losZiehen); return; } // während des Losens sehen auch Eingabegeräte die Kacheln
   const sp = SP();
   if (!sp) return (app.innerHTML = warten('Gleich geht es los.'));
   if (sp.art === 'tipp') return tipp(sp);
   if (sp.art === 'einzeln') return einzeln(sp);
   if (sp.art === 'rennen') return rennen(sp);
-  if (sp.art === 'anzeige') return (app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2><p class="karte">${esc(sp.frage)}</p><ol class="leg" style="margin-top:12px;font-size:18px;color:var(--ink)">${sp.antworten.map((a, i) => `<li><b style="color:var(--zc)">${i + 1}</b> ${esc(a)}</li>`).join('')}</ol><p class="wenig" style="margin-top:12px">Antwort mit den Fingern 1 bis 4, nicht am Gerät.</p></div>`);
+  if (sp.art === 'anzeige') return (app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2><p class="karte">${esc(sp.frage)}</p><ol class="leg" style="margin-top:12px;font-size:18px;color:var(--ink)">${sp.antworten.map((a, i) => `<li><b style="color:var(--zc)">${i + 1}</b><span>${esc(a)}</span></li>`).join('')}</ol><p class="wenig" style="margin-top:12px">${esc(sp.hinweis || 'Antwort mit den Fingern 1 bis ' + sp.antworten.length + ', nicht am Gerät.')}</p></div>`);
+  if (sp.faelle?.some(f => f.sv)) return faelle(sp);
   app.innerHTML = warten(`${esc(sp.titel)}: keine Eingabe am Gerät.`);
 }
 const warten = txt => `<div class="status warte">Bitte warten<small>${txt}</small></div>`;
+// Platzlos: verdeckte Kacheln, eine antippen, sie deckt den Tisch auf. Verteilt gleichmäßig (Tisch mit den wenigsten Losen, bei Gleichstand zufällig).
+// shortcut: zwei gleichzeitige Züge können denselben Tisch treffen (höchstens eine Person mehr), bei Bedarf über eine Transaktion lösen
+function losKarte() {
+  const mein = JSON.parse(LS.getItem(LKEY) || 'null');
+  if (mein) { const T = TISCHE[mein.t]; return `<div class="box los" style="--c:${T.farbe};text-align:center;border:3px solid ${T.farbe}"><h2>Euer Platz</h2><div style="width:110px;margin:6px auto">${wappen(mein.t)}</div><p style="font:800 34px var(--hd);color:${T.farbe};margin:4px 0;text-transform:uppercase">${esc(tischName(meta, mein.t))}</p><p style="font:800 24px var(--hd);margin:0">Tisch ${mein.t}</p><p class="wenig">Setzt euch an den Tisch mit diesem Schild.</p>${meta?.los ? '<p class="wenig" style="margin-top:6px">Wartet, bis die Lehrkraft das Losen schließt. Dann wählt an jedem Tisch eine Person das Eingabegerät.</p>' : tisch ? (tisch === mein.t ? `<p style="color:#22c55e;font-weight:700">Dieses Gerät gibt für Tisch ${mein.t} ein.</p>` : '') : `<button class="go" id="losGeraet" style="margin-top:8px">Dieses Gerät gibt für Tisch ${mein.t} ein</button><p class="wenig" style="margin-top:6px">Nur eine Person je Tisch tippt das an.</p>`}</div>`; }
+  if (!meta?.los) return '';
+  return `<div class="box"><h2>Platz auslosen</h2><p class="wenig">Jede Person tippt einmal auf eine Kachel. Sie deckt euren Tisch auf.</p><div class="loswahl">${[1, 2, 3, 4, 5, 6].map(i => `<button data-los="${i}">?</button>`).join('')}</div></div>`;
+}
+async function losZiehen() {
+  if (LS.getItem(LKEY)) return;
+  const z = IDS.map(t => Object.values(LOS).filter(x => x === t).length), min = Math.min(...z), frei = IDS.filter((t, i) => z[i] === min);
+  const t = frei[Math.floor(Math.random() * frei.length)], id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  try { await st.set(`k/${kid}/los/${id}`, t); LS.setItem(LKEY, JSON.stringify({ id, t })); } catch (e) { alert('Losen nicht möglich: ' + (e.message || e)); }
+  render();
+}
 function tischWahl() {
   $('top').innerHTML = '';
-  app.innerHTML = `<div class="box"><h2>Welcher Tisch seid ihr?</h2><p class="wenig">Nur ein Gerät je Tisch gibt ein.</p></div><div class="wahl">${IDS.map(t => `<button data-t="${t}" style="--c:${TISCHE[t].farbe}">${wappen(t)}<span>${esc(tischName(meta, t))}</span><small class="muted">Tisch ${t}</small></button>`).join('')}</div>`;
-  app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tisch = Number(b.dataset.t); sessionStorage.setItem(TKEY, tisch); render(); });
+  // Während das Losen offen ist, bleibt die Tischwahl gesperrt. Nach dem Schließen wählt jedes Gerät frei (Ersatzgerät, Tablet, neu angemeldet), gelost wird dann nicht mehr.
+  const losOffen = !!meta.los, gesperrt = () => losOffen;
+  const wahlText = losOffen ? 'Erst oben losen. Die Tischwahl wird frei, wenn die Lehrkraft das Losen schließt und alle an ihrem Tisch sitzen.' : 'Nur ein Gerät je Tisch gibt ein. Wählt den Tisch, an dem ihr sitzt. Alle anderen brauchen hier nichts zu wählen.';
+  app.innerHTML = losKarte() + `<div class="box" style="${losOffen ? 'opacity:.45' : ''}"><h2>Eingabegerät: Welcher Tisch seid ihr?</h2><p class="wenig">${wahlText}</p></div><div class="wahl">${IDS.map(t => `<button data-t="${t}" ${gesperrt(t) ? 'disabled' : ''} style="--c:${TISCHE[t].farbe};${gesperrt(t) ? 'opacity:.25;filter:grayscale(1);pointer-events:none' : ''}">${wappen(t)}<span>${esc(tischName(meta, t))}</span><small class="muted">Tisch ${t}</small></button>`).join('')}</div>`;
+  app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (b.disabled) return; tisch = Number(b.dataset.t); sessionStorage.setItem(TKEY, tisch); render(); });
+  app.querySelectorAll('[data-los]').forEach(b => b.onclick = losZiehen);
+  if ($('losGeraet')) $('losGeraet').onclick = () => { const m = JSON.parse(LS.getItem(LKEY)); tisch = m.t; sessionStorage.setItem(TKEY, tisch); render(); };
 }
 
 // Einstieg: Tipp je Person, ohne Punkte. Jeder Tipp wird sofort gespeichert.
 function tipp(sp) {
   const mein = IN.t?.[tisch]?.sel || {}, aufl = meta.aufl?.s === meta.spiel[ZE()] ? meta.aufl : null;
   if (aufl) {
-    app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}: Auflösung</h2><p class="tuer">Tür: ${esc(sp.tuer)}</p>${sp.karten.map(k => { const l = aufl.karten?.[k.id], g = mein[k.id], ok = l && l.ok.includes(g);
-      return `<div class="zeile"><p><b>${esc(k.nr)}</b>${esc(k.text)}</p><span class="wenig">Euer Tipp:</span> ${g ? `<span class="chip" style="--f:${WAHLFARBE[g]}">${esc(sp.wahl.find(w => w.id === g)?.text || g)}</span>` : '<span class="wenig">keiner</span>'} ${l ? (ok ? '<b class="ok">passt</b>' : '<b class="f">anders</b>') : ''}
+    app.innerHTML = `<div class="box"><h2>${esc(sp.titel)} · Auflösung</h2><p class="tuer">Tür: ${esc(sp.tuer)}</p>${sp.karten.map(k => { const l = aufl.karten?.[k.id], g = mein[k.id], ok = l && l.ok.includes(g);
+      return `<div class="zeile"><p><b>${esc(k.nr)}</b>${esc(k.text)}</p><span class="wenig">Euer Tipp:</span> ${g ? `<span class="chip" style="--f:${WAHLFARBE[g]}">${esc(sp.wahl.find(w => w.id === g)?.text || g)}</span>` : '<span class="wenig">keiner</span>'} ${l ? (ok ? '<b class="ok">Richtig</b>' : '<b class="f">Falsch</b>') : ''}
       ${l ? `<div class="loes" style="--f:${WAHLFARBE[l.ok[0]]}">${esc(l.text)}</div>` : ''}</div>`; }).join('')}</div>`;
     return;
   }
   const offen = !!meta.offen;
   app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2><p class="tuer">Tür: ${esc(sp.tuer)}</p><p class="wenig">${esc(sp.auftrag)}${offen ? '' : ' Eingabe ist gerade geschlossen.'}</p>
     ${sp.karten.map(k => `<div class="zeile"><p><b>${esc(k.nr)}</b>${esc(k.text)}</p><div class="mini">${sp.wahl.map(w => `<button data-k="${k.id}" data-w="${w.id}" style="--f:${WAHLFARBE[w.id]}" class="${mein[k.id] === w.id ? 'on' : ''}" ${offen && !sende ? '' : 'disabled'}>${esc(w.text.split(':')[0])}</button>`).join('')}</div></div>`).join('')}
-    <p class="wenig">${Object.keys(mein).length} von ${sp.karten.length} getippt. Die Auflösung kommt nach der Pause.</p></div>`;
+    <p class="wenig">${Object.keys(mein).length} von ${sp.karten.length} getippt. Die Auflösung kommt später.</p></div>`;
   app.querySelectorAll('[data-w]').forEach(b => b.onclick = () => schreibe(`${basis('t')}/sel/${b.dataset.k}`, b.dataset.w));
+}
+
+// Fälle und Fallgericht: Sachverhalt (und Normen) des eigenen Tisches lesen, Punkte vergibt die Lehrkraft
+function faelle(sp) {
+  const meine = sp.faelle.filter(f => !f.tische && f.anklage === undefined || f.tische?.includes(tisch) || [f.anklage, f.verteidigung, f.gericht].includes(tisch));
+  const rolle = f => f.anklage === tisch ? 'Ihr seid die Anklage: Der Verzicht ist wirksam.' : f.verteidigung === tisch ? 'Ihr seid die Verteidigung: Der Verzicht ist unwirksam.' : f.gericht === tisch ? 'Ihr seid das Gericht: Ihr prüft beide Seiten und urteilt.' : '';
+  app.innerHTML = `<div class="box"><h2>${esc(sp.titel)}</h2><p class="wenig">${esc(sp.auftrag)}</p></div>${(meine.length ? meine : sp.faelle).map(f => `<div class="box"><p class="tuer">Fall ${esc(f.nr)} · ${esc(f.text)}</p>${rolle(f) ? `<p><b>${esc(rolle(f))}</b></p>` : ''}<p class="karte" style="font-size:18px">${esc(f.sv)}</p>${(f.normen || []).map(([n, t]) => `<p class="wenig"><b>${esc(n)}</b>: ${esc(t)}</p>`).join('')}</div>`).join('')}<p class="wenig">Keine Eingabe am Gerät. Punkte vergibt die Lehrkraft.</p>`;
 }
 
 // Turnier: Karte für Karte. Farbe wählen, melden, die Lehrkraft entscheidet.
@@ -154,9 +191,10 @@ function einzeln(sp) {
 function rennen(sp) {
   const mein = IN.r?.[tisch], v = V.r?.[tisch], kat = Object.values(sp.gruppen)[0].kat;
   if (v?.st === 'fehler' && v.t !== letzteSperre) { letzteSperre = v.t; entwurf = {}; } // nach einem Fehler sind die Eingaben gelöscht
-  const legende = `<ul class="leg">${kat.map(c => `<li>${esc(c.text)}</li>`).join('')}</ul>`;
+  const ohneB = t => String(t).replace(/^[A-Z]:\s*/, '');
+  const legende = `<ul class="leg">${kat.map(c => `<li><b>${esc(c.id)}</b><span>${esc(ohneB(c.text))}</span></li>`).join('')}</ul>`;
   let s;
-  if (v?.st === 'ok') s = `<div class="status ok">Richtig: Platz ${v.platz}, +${v.pts}<small>Die Norm nennt ihr gleich in der Auflösung. Für jede richtige Norm gibt es einen Bonuspunkt.</small></div>`;
+  if (v?.st === 'ok') s = `<div class="status ok">Richtig: Platz ${v.platz}, +${v.pts} ${v.pts === 1 ? 'Punkt' : 'Punkte'}<small>Bonus in der Auflösung: ${esc(sp.bonus.text)}, +${sp.bonus.punkte} ${sp.bonus.punkte === 1 ? 'Punkt' : 'Punkte'}.</small></div>`;
   else if (v?.st === 'fehler' && v.bis > st.now()) s = `<div class="status f">${v.fb ? `Fehler: ${v.fb.gesamt} ${v.fb.gesamt === 1 ? 'Karte' : 'Karten'} falsch` : 'Fehler'}<small>Sperre <span id="sperre" data-bis="${v.bis}">${fmt((v.bis - st.now()) / 1000)}</span>. Danach neu zuordnen und wieder melden. Ihr stellt euch hinten an.</small></div>`;
   else if (mein?.at && mein.at > (v?.t || 0)) { const nr = okAnzahl(V.r) + schlange(IN.r, V.r).findIndex(m => m.t === tisch) + 1; s = `<div class="status gem">Gemeldet: Fertig ${nr}<small>Die Lehrkraft prüft in der Reihenfolge der Meldungen.</small></div>`; }
   else if (!meta.offen) s = `<div class="status warte">Runde gesperrt<small>Die Lehrkraft gibt den ${esc(sp.titel)} gleich frei.</small></div>`;
@@ -164,9 +202,13 @@ function rennen(sp) {
     const n = sp.karten.filter(k => entwurf[k.id]).length, fertig = n === sp.karten.length;
     s = `${v?.st === 'fehler' ? `<div class="status f" style="font-size:20px">Letzte Meldung: ${v.fb ? v.fb.gesamt + ' falsch' : 'Fehler'}<small>Neu zuordnen und wieder melden.</small></div>` : ''}
       <div class="box"><h2>${esc(sp.titel)}</h2><p class="wenig">${esc(sp.auftrag)}</p>${legende}
-      ${sp.karten.map(k => `<div class="zeile"><p><b>${esc(k.nr)}</b>${esc(k.text)}</p><div class="mini">${kat.map(c => `<button data-k="${k.id}" data-c="${c.id}" class="${entwurf[k.id] === c.id ? 'on' : ''}">${esc(c.id)}</button>`).join('')}</div></div>`).join('')}
+      ${sp.karten.map(k => `<div class="zeile"><p><b>${esc(k.nr)}</b>${esc(k.text)}</p><div class="katw">${kat.map(c => `<button data-k="${k.id}" data-c="${c.id}" class="${entwurf[k.id] === c.id ? 'on' : ''}"><b>${esc(c.id)}</b><span>${esc(ohneB(c.text))}</span></button>`).join('')}</div></div>`).join('')}
       <p class="wenig">${n} von ${sp.karten.length} zugeordnet.</p><button class="go melden" id="fm" ${fertig && !sende ? '' : 'disabled'}>Fertig melden</button></div>`;
   }
+  // Auflösung, sobald die Lehrkraft sie zeigt: Lösung und Begründung je Karte, eure Zuordnung daneben
+  const a = meta.aufl?.s === meta.spiel[ZE()] ? meta.aufl : null;
+  if (a) s = `<div class="box"><h2>${esc(sp.titel)} · Auflösung</h2><p class="wenig">Grün: richtig. Gelb: vertretbar. Rot: falsch.</p>${sp.karten.map(k => { const l = a.karten?.[k.id], g = (mein?.sel || entwurf)[k.id], ok = l?.ok || [], art = bewerte(ok, g), kt = id => kat.find(c => c.id === id)?.text || '';
+    return `<div class="zeile"><p style="font-size:15px"><b style="margin-right:8px">${esc(k.nr)}</b>${esc(k.text)}</p><div style="margin:6px 0"><span class="wenig">Eure Antwort:</span><br>${kachel(g, g ? kt(g) : 'keine Antwort', art)} <b class="${art === 'f' || art === 'leer' ? 'f' : 'ok'}" style="font-size:20px">${art === 'ok' ? 'Richtig' : art === 'alt' ? 'Vertretbar' : 'Falsch'}</b></div>${art !== 'ok' && ok.length ? `<div style="margin:6px 0"><span class="wenig">Richtig ist:</span><br>${ok.map((o, i) => kachel(o, kt(o), i ? 'alt' : 'ok')).join('')}</div>` : ''}${l ? `<div class="loes" style="font-size:15px">${esc(l.text)}</div>` : ''}</div>`; }).join('')}</div>`;
   app.innerHTML = s;
   app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { entwurf[b.dataset.k] = b.dataset.c; render(); });
   if ($('fm')) $('fm').onclick = () => { if (confirm('Fertig melden? Danach könnt ihr nichts mehr ändern.')) schreibe(basis('r'), { sel: { ...entwurf }, at: st.ts }); };

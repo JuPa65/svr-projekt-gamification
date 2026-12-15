@@ -18,9 +18,10 @@ ol.fr{margin:8px 0 0;padding-left:1.4em}ol.fr li{margin:4px 0}
 import { openStore, esc, IS_DEMO } from './js/store.js';
 import { LEHRKRAFT_EMAIL } from './js/config.js';
 import { IDS, TISCHE, tischName, wappen } from './js/tische.js';
-import { ZEN, ZE_IDS, knoepfe, hatPunkte, erstesSpiel, spielPunkte, zePunkte, gesamtPunkte, standPunkte, rang, spalten, datum, dauer, uhrVon, uhrRest, fmt, WAHLFARBE, schlange, meldungen } from './js/spiel.js';
+import { ZEN, ZE_IDS, ERSTE_ZE, ZE_SPANNE, knoepfe, hatPunkte, erstesSpiel, spielPunkte, zePunkte, gesamtPunkte, standPunkte, rang, spalten, datum, dauer, uhrVon, uhrRest, fmt, WAHLFARBE, schlange, meldungen, kachel, bewerte } from './js/spiel.js';
+const katText = (sp, id) => Object.values(sp.gruppen || {})[0]?.kat.find(c => c.id === id)?.text || '';
 const $ = id => document.getElementById(id), app = $('app');
-let st, kid = localStorage.getItem('svr-kid') || '', meta = null, P = {}, LOG = {}, INA = {}, VA = {}, offs = [], tick = null, ENC = null, LOES = null;
+let st, kid = localStorage.getItem('svr-kid') || '', meta = null, P = {}, LOG = {}, INA = {}, VA = {}, LOS = {}, offs = [], tick = null, ENC = null, LOES = null;
 
 // ---------- Lösung: verschlüsselt aus dem Repo (Kennwort) oder als Klartext-Datei aus dem Projektordner ----------
 try { LOES = JSON.parse(localStorage.getItem('svr-loes') || 'null'); } catch { LOES = null; }
@@ -30,9 +31,10 @@ async function entschluesseln(pw) {
   const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b(ENC.salt), iterations: 200000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b(ENC.iv) }, key, b(ENC.data))));
 }
-const loesungGueltig = j => !!(j && j.ze5 && j.ze6);
+// Gültig ist eine Datei, die mindestens eine ZE enthält (die alte Datei V1 kennt nur ZE 5 und 6)
+const loesungGueltig = j => !!(j && ZE_IDS.some(z => j[z]));
 function loesungKarte() {
-  return `<div class="card"><h3>Lösung</h3>${LOES ? `<p class="hinweis">Geladen. Vorschläge und Auflösungen sind aktiv. Sie bleibt nur in diesem Browser.</p><button class="sm" id="lWeg">Lösung aus diesem Browser entfernen</button>`
+  return `<div class="card" style="border:2px solid ${LOES ? '#16a34a' : '#dc2626'}"><h3>Lösung ${LOES ? '<span style="color:#22c55e;font-size:15px">geladen</span>' : '<span style="color:#f87171;font-size:15px">nicht geladen</span>'}</h3>${LOES ? `<p class="hinweis">Geladen. Vorschläge und Auflösungen sind aktiv. Sie bleibt nur in diesem Browser.</p><button class="sm" id="lWeg">Lösung aus diesem Browser entfernen</button>`
     : `<p class="hinweis">Nicht geladen. Ohne Lösung entscheidest du ohne Vorschlag, die Auflösung am Beamer fehlt.</p>
       ${ENC ? `<div class="form"><label>Kennwort<input id="lPw" type="password"></label><button id="lOk">Entsperren</button></div>` : ''}
       <div class="form" style="margin-top:8px"><label>Klartext-Datei aus dem Projektordner<input id="lDatei" type="file" accept=".json,application/json"></label></div>`}</div>`;
@@ -71,21 +73,22 @@ const neuerCode = () => { const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return A
 function kursForm() {
   offs.forEach(f => f && f()); offs = []; meta = null; clearInterval(tick); $('tabs').innerHTML = ''; $('hZe').textContent = 'Konsole'; $('hKurs').textContent = 'Konsole, Staats- und Verfassungsrecht';
   app.innerHTML = `<div class="card" style="max-width:680px"><h2>Neuer Kurs</h2><div class="form">
-    <label>Kursname<input id="kn" placeholder="z. B. P 26/1 A"></label><label>Datum ZE 5<input id="d5" type="date"></label><label>Datum ZE 6<input id="d6" type="date"></label>
+    <label>Kursname<input id="kn" placeholder="z. B. P 26/1 A"></label>${ZE_IDS.map(z => `<label>Datum ${ZEN[z].kurz}<input data-dz="${z}" type="date"></label>`).join('')}
     <button class="go" id="mk">Anlegen</button></div>
     <h3 style="margin-top:24px">Vorhandenen Kurs öffnen</h3><div class="form"><label>Kurscode<input id="alt" size="8" style="text-transform:uppercase"></label><button id="op">Öffnen</button></div>
     ${liste().length ? `<p class="muted">Kurse auf diesem Gerät:</p><div class="btns">${liste().map(x => `<button class="sm" data-kurs="${esc(x.kid)}">${esc(x.kid)} | ${esc(x.name || 'ohne Namen')}</button>`).join('')}</div>` : ''}</div>`;
   app.querySelectorAll('[data-kurs]').forEach(b => b.onclick = () => oeffne(b.dataset.kurs));
   $('mk').onclick = async () => {
     const k = neuerCode(), name = $('kn').value.trim();
-    await st.set(`k/${k}/meta`, { name, d5: $('d5').value, d6: $('d6').value, ze: 'ze5', ansicht: 'spiel', spiel: { ze5: erstesSpiel('ze5'), ze6: erstesSpiel('ze6') }, angelegt: st.ts });
+    const daten = Object.fromEntries([...app.querySelectorAll('[data-dz]')].map(i => ['d' + i.dataset.dz.slice(2), i.value]));
+    await st.set(`k/${k}/meta`, { name, ...daten, ze: ERSTE_ZE, ansicht: 'spiel', spiel: Object.fromEntries(ZE_IDS.map(z => [z, erstesSpiel(z)])), angelegt: st.ts });
     merke(k, name); oeffne(k);
   };
   $('op').onclick = () => { const k = $('alt').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (k) oeffne(k); };
 }
 function oeffne(k) { kid = k; localStorage.setItem('svr-kid', k); verbinden(); }
 async function kursLoeschen() {
-  if (!confirm(`Kurs ${meta.name || kid} mit allen Punkten aus ZE 5 und ZE 6 löschen?`)) return;
+  if (!confirm(`Kurs ${meta.name || kid} mit allen Punkten aus ${ZE_SPANNE} löschen?`)) return;
   if (!confirm('Wirklich löschen? Das lässt sich nicht rückgängig machen.')) return;
   const k = kid; localStorage.setItem('svr-liste', JSON.stringify(liste().filter(x => x.kid !== k))); localStorage.removeItem('svr-kid'); kid = '';
   offs.forEach(f => f && f()); offs = []; await st.remove(`k/${k}`); kursForm();
@@ -99,10 +102,11 @@ function verbinden() {
   offs.push(st.on(`k/${kid}/log`, v => { LOG = v || {}; render(); }));
   offs.push(st.on(`k/${kid}/in`, v => { INA = v || {}; render(); }));
   offs.push(st.on(`k/${kid}/v`, v => { VA = v || {}; render(); }));
+  offs.push(st.on(`k/${kid}/los`, v => { LOS = v || {}; render(); }));
 }
 // Spielwechsel: Eingabe zu, keine Karte, keine Auflösung
 const spielSetzen = (ze, s) => st.update(`k/${kid}/meta`, { [`spiel/${ze}`]: s, offen: false, karte: null, aufl: null });
-const ZE = () => meta.ze || 'ze5', Z = () => ZEN[ZE()];
+const ZE = () => meta.ze || ERSTE_ZE, Z = () => ZEN[ZE()];
 const spielId = () => meta.spiel?.[ZE()] || erstesSpiel(ZE());
 
 // ---------- Punkte von Hand. Jeder Klick kommt ins Protokoll, damit Rückgängig geht. ----------
@@ -152,52 +156,54 @@ function renderIntern() {
   if (!meta) return;
   const ze = ZE(), z = Z(), s = spielId(), sp = z.spiele[s], ges = meta.ansicht === 'gesamt';
   document.documentElement.style.setProperty('--zc', ges ? '#facc15' : z.farbe);
-  $('circ').textContent = ges ? '5+6' : z.kurz.replace('ZE ', '0');
-  $('hZe').textContent = ges ? 'Champion' : z.kurz + ' ' + z.titel;
+  $('circ').textContent = ges ? ZE_IDS.map(k => k.slice(2)).join('') : z.kurz.replace('ZE ', '0');
+  $('hZe').textContent = ges ? 'Champion' : z.titel;
   $('hKurs').innerHTML = `Kurs ${esc(meta.name || 'ohne Namen')} <span style="color:var(--ink,#fff);letter-spacing:.15em;margin-left:10px">Code ${esc(kid)}</span>`;
-  $('tabs').innerHTML = ZE_IDS.map(k => `<button data-ze="${k}" class="${!ges && k === ze ? 'on' : ''}">${ZEN[k].kurz} ${esc(ZEN[k].titel)}</button>`).join('') + `<button data-ze="gesamt" class="${ges ? 'on' : ''}">Champion</button>`;
+  $('tabs').innerHTML = ZE_IDS.map(k => `<button data-ze="${k}" class="${!ges && k === ze ? 'on' : ''}">${esc(ZEN[k].titel)}</button>`).join('') + `<button data-ze="gesamt" class="${ges ? 'on' : ''}">Champion</button>`;
   $('tabs').querySelectorAll('[data-ze]').forEach(b => b.onclick = () => st.update(`k/${kid}/meta`, b.dataset.ze === 'gesamt' ? { ansicht: 'gesamt', offen: false } : b.dataset.ze === ze && !ges ? {} : { ze: b.dataset.ze, ansicht: 'spiel', offen: false, karte: null, aufl: null }));
 
   // Uhr und Phasen
   const u = U(), ph = z.phasen, p = ph[u.i] || ph[0], nx = ph[u.i + 1];
-  const uhrK = `<div class="card"><h3>Uhr ${z.kurz}</h3><div class="muted">${u.q ? 'Kurzwecker' : `Phase ${u.i + 1} von ${ph.length}: <b>${esc(p[2])}</b> (Minute ${p[0]} bis ${p[1]})`}</div><div class="ktime" id="uT"></div>
+  const uhrK = `<div class="card"><h3>Uhr</h3><div class="muted">${u.q ? 'Kurzwecker' : `Phase ${u.i + 1} von ${ph.length}: <b>${esc(p[2])}</b> (Minute ${p[0]} bis ${p[1]})`}</div><div class="ktime" id="uT"></div>
     <div class="btns"><button class="go" id="uS">${u.lauf ? 'Pause' : 'Start'}</button><button id="uZ">${u.q ? 'Kurzwecker beenden' : 'Zurück'}</button><button id="uN">${u.q ? 'Weiter mit der Phase' : 'Nächste Phase'}</button><button id="uR">Neu starten</button></div>
     <p class="muted" style="font-size:14px">Kurzwecker ${[[30, '30 s'], [60, '1 min'], [100, '100 s Karte'], [180, '3 min'], [300, '5 min']].map(([q, t]) => `<button class="sm" data-q="${q}">${t}</button>`).join(' ')}</p>
     <p class="muted" style="font-size:14px;margin-bottom:0">${nx ? 'Danach: ' + esc(nx[2]) + ' (' + (nx[1] - nx[0]) + ' min)' : 'Letzte Phase'}</p></div>`;
-  const phK = `<div class="card"><h3>Phasen ${z.kurz}</h3><ol class="plist">${ph.map((q, i) => `<li data-p="${i}" class="${i === u.i ? 'on' : i < u.i ? 'done' : ''}"><b>${q[0]} bis ${q[1]}</b><span>${esc(q[2])}</span>${q[3] && hatPunkte(z.spiele[q[3]]) ? '<span class="gm">PUNKTE</span>' : ''}</li>`).join('')}</ol></div>`;
+  const phK = `<div class="card"><h3>Phasen</h3><ol class="plist">${ph.map((q, i) => `<li data-p="${i}" class="${i === u.i ? 'on' : i < u.i ? 'done' : ''}"><b>${q[0]} bis ${q[1]}</b><span>${esc(q[2])}</span>${q[3] && hatPunkte(z.spiele[q[3]]) ? '<span class="gm">PUNKTE</span>' : ''}</li>`).join('')}</ol></div>`;
 
   // Kurs, Vereinsnamen, Beamer
-  const kursK = `<div class="card"><h3>Kurs ${esc(kid)}</h3><div class="form"><label>Kursname<input id="kn" value="${esc(meta.name || '')}"></label><label>Datum ZE 5<input id="d5" type="date" value="${esc(meta.d5 || '')}"></label><label>Datum ZE 6<input id="d6" type="date" value="${esc(meta.d6 || '')}"></label></div>
+  const losZ = IDS.map(t => Object.values(LOS).filter(x => x === t).length), losN = losZ.reduce((a, b) => a + b, 0);
+  const losK = `<div class="card"><h3>Platzlos</h3><p class="hinweis">Vor dem Spiel: Jede Person scannt den QR-Code und deckt eine Kachel auf. Das Programm verteilt gleichmäßig auf die sechs Tische.</p><div class="btns"><button id="bLos" class="${meta.los ? '' : 'go'}">${meta.los ? 'Losen schließen' : 'Losen öffnen'}</button><button class="sm" id="bLosReset" ${losN ? '' : 'disabled'}>Lose zurücksetzen</button></div><p style="margin:10px 0 0;font-size:15px">${losN} gelost: ${IDS.map((t, i) => `<span style="white-space:nowrap;color:${TISCHE[t].farbe}">${esc(tischName(meta, t))} ${losZ[i]}</span>`).join(' · ')}</p></div>`;
+  const kursK = `<div class="card"><h3>Kurs ${esc(kid)}</h3><div class="form"><label>Kursname<input id="kn" value="${esc(meta.name || '')}"></label>${ZE_IDS.map(z => `<label>Datum ${ZEN[z].kurz}<input data-dz="${z}" type="date" value="${esc(meta['d' + z.slice(2)] || '')}"></label>`).join('')}</div>
     <p class="muted" style="font-size:14px;margin:14px 0 4px">Vereinsnamen (gelten für diesen Kurs)</p><div class="form">${IDS.map(t => `<label>Tisch ${t}<input data-tn="${t}" value="${esc(tischName(meta, t))}" maxlength="24" size="14"></label>`).join('')}</div>
-    <div class="btns" style="margin-top:14px"><button class="go" id="bBeamer">Beamer öffnen</button><button id="bTon">Ton am Beamer: ${meta.ton === false ? 'aus' : 'an'}</button><button id="bDruck">Punktestand drucken (PDF)</button><button id="bKurse">Kurse</button><button class="warn" id="bDel">Kurs löschen</button></div></div>`;
+    <div class="btns" style="margin-top:14px"><button class="go" id="bBeamer">Beamer öffnen</button><button id="bTeam" title="Öffnet die Team-Seite in einem neuen Tab, zum Testen ohne Handy">Team-Seite öffnen</button><button id="bSchild">Tischschilder drucken</button><button id="bTon">Ton am Beamer: ${meta.ton === false ? 'aus' : 'an'}</button><button id="bDruck">Punktestand drucken (PDF)</button><button id="bKurse">Kurse</button><button class="warn" id="bDel">Kurs löschen</button></div></div>`;
 
   // Mitte: Spielwahl und Punkte, oder Gesamtwertung
   const L = letzter();
   const undo = `<div class="undo"><button id="bUndo" ${L ? '' : 'disabled'}>Rückgängig</button><span class="muted" style="font-size:14px">${L ? `Letzter Klick: ${esc(ZEN[L.ze].kurz)}, ${esc(ZEN[L.ze].spiele[L.s]?.titel || '')}, ${esc(tischName(meta, L.t))}, ${esc(knopf(L.ze, L.s, L.k)?.text || '')} ${L.d > 0 ? 'plus' : 'minus'}` : 'Noch keine Punkte vergeben.'}</span></div>`;
   let mitte;
   if (ges) {
-    mitte = `<div class="card"><h2>Gesamtwertung ZE 5 und ZE 6</h2>${tabelle()}<div class="btns" style="margin-top:14px"><button class="go" id="bFeier">Siegerehrung am Beamer</button></div>
+    mitte = `<div class="card"><h2>Gesamtwertung ${ZE_SPANNE}</h2>${tabelle()}<div class="btns" style="margin-top:14px"><button class="go" id="bFeier">Siegerehrung am Beamer</button></div>
       <p class="hinweis" style="margin-top:12px">Fanfare, Applaus und Konfetti laufen am Beamer, wenn dort der Ton eingeschaltet ist.</p></div>${undo}`;
   } else {
     const games = `<div class="games"><span>Spiel</span>${z.reihenfolge.map(k => `<button data-s="${k}" class="${k === s ? 'on' : ''}">${esc(z.spiele[k].titel)}</button>`).join('')}</div>`;
     let info = '';
-    if (sp.art === 'anzeige') info = `<div class="card"><h3>${esc(sp.titel)}</h3><p>${esc(sp.frage)}</p><ol class="fr">${sp.antworten.map(a => `<li>${esc(a)}</li>`).join('')}</ol><p class="hinweis" style="margin-top:12px">Steht jetzt groß am Beamer. Antwort mit den Fingern 1 bis 4. Keine Punkte.</p></div>`;
+    if (sp.art === 'anzeige') info = `<div class="card"><h3>${esc(sp.titel)}</h3><p>${esc(sp.frage)}</p><ol class="fr">${sp.antworten.map(a => `<li>${esc(a)}</li>`).join('')}</ol><p class="hinweis" style="margin-top:12px">Steht jetzt groß am Beamer. Antwort mit den Fingern 1 bis ${sp.antworten.length}. Keine Punkte.${sp.hinweis ? ' ' + esc(sp.hinweis) : ''}</p></div>`;
     else if (sp.art === 'tipp') info = panelTipp(ze, s, sp);
     else {
       const zusatz = sp.art === 'einzeln' ? 'Richtig und Falsch vergibst du oben je Meldung. Hier zählst du die Begründungen.'
-        : sp.art === 'rennen' ? 'Platzpunkte kommen oben über „Richtig“. Hier zählst du die richtig genannten Normen und den Joker.' : '';
+        : sp.art === 'rennen' ? 'Platzpunkte kommen oben über „Richtig“. Hier zählst du den Bonus (' + sp.bonus.text + ') und den Joker.' : '';
       const hinweis = [sp.art === 'einzeln' || sp.art === 'rennen' ? '' : sp.auftrag, sp.verteilung, zusatz].filter(Boolean).map(esc).join('<br>');
       const stand = IDS.map(t => standPunkte(P, ze, t)), best = Math.max(...stand), kn = knoepfe(sp);
       const kts = IDS.map((t, i) => { const T = TISCHE[t]; return `<div class="kt ${best > 0 && stand[i] === best ? 'lead' : ''}" style="--c:${T.farbe};--on:${T.auf}">
         <div class="kth">${wappen(t)}<div><small>Tisch ${t}${rolle(sp, t) ? ', ' + rolle(sp, t) : ''}</small><b>${esc(tischName(meta, t))}</b></div><strong>${stand[i]}</strong></div>
         ${kn.filter(k => erlaubt(sp, k, t)).map(k => { const v = P?.[ze]?.[s]?.[t]?.[k.id] || 0; return `<div class="kr"><span>${esc(k.text)} (${k.punkte > 0 ? '+' : '−'}${Math.abs(k.punkte)})<br><small class="muted">${v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '0'}${k.max && k.punkte > 0 ? ' von höchstens ' + k.max * k.punkte : ''}</small></span><button data-t="${t}" data-k="${k.id}" data-d="-1" aria-label="weniger">−</button><button class="plus" data-t="${t}" data-k="${k.id}" data-d="1" aria-label="mehr">+</button></div>`; }).join('')}
-        <div class="muted" style="font-size:13px;margin-top:8px">${esc(sp.titel)}: ${spielPunkte(P, ze, s, t)} · ${z.kurz}: ${zePunkte(P, ze, t)}${ze === 'ze6' ? ' · mit ZE 5: ' + gesamtPunkte(P, t) : ''}</div></div>`; }).join('');
+        <div class="muted" style="font-size:13px;margin-top:8px">${esc(sp.titel)}: ${spielPunkte(P, ze, s, t)} · ${z.kurz}: ${zePunkte(P, ze, t)}${ze !== ERSTE_ZE ? ' · Stand seit ' + ZEN[ERSTE_ZE].kurz + ': ' + standPunkte(P, ze, t) : ''}</div></div>`; }).join('');
       info = (sp.art === 'einzeln' ? panelEinzeln(ze, s, sp) : sp.art === 'rennen' ? panelRennen(ze, s, sp) : '')
         + `<div class="card"><h3>${sp.art === 'einzeln' || sp.art === 'rennen' ? 'Punkte von Hand' : esc(sp.titel)}</h3>${hinweis ? `<p class="hinweis">${hinweis}</p>` : ''}<div class="kts">${kts}</div></div>`;
     }
     mitte = games + info + undo + `<div class="card"><h3>Punktestand</h3>${tabelle()}</div>`;
   }
-  app.innerHTML = `<div class="kgrid"><div>${uhrK}${phK}${kursK}${loesungKarte()}</div><div>${mitte}</div></div>`;
+  app.innerHTML = `<div class="kgrid"><div>${uhrK}${phK}${losK}${kursK}</div><div>${loesungKarte()}${mitte}</div></div>`;
   loesungBinden();
   if (!ges) panelBinden(ze, s, sp);
 
@@ -212,10 +218,13 @@ function renderIntern() {
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => zaehle(Number(b.dataset.t), s, b.dataset.k, Number(b.dataset.d)));
   app.querySelectorAll('[data-tn]').forEach(i => i.onchange = () => st.set(`k/${kid}/meta/teams/${i.dataset.tn}`, i.value.trim() && i.value.trim() !== TISCHE[i.dataset.tn].name ? i.value.trim() : null));
   $('kn').onchange = () => { st.set(`k/${kid}/meta/name`, $('kn').value.trim()); merke(kid, $('kn').value.trim()); };
-  $('d5').onchange = () => st.set(`k/${kid}/meta/d5`, $('d5').value);
-  $('d6').onchange = () => st.set(`k/${kid}/meta/d6`, $('d6').value);
+  app.querySelectorAll('[data-dz]').forEach(i => i.onchange = () => st.set(`k/${kid}/meta/d${i.dataset.dz.slice(2)}`, i.value));
   $('bBeamer').onclick = () => window.open('beamer.html?k=' + kid + (IS_DEMO ? '&demo' : ''), 'beamer');
+  $('bSchild').onclick = () => window.open('schilder.html?k=' + kid + (IS_DEMO ? '&demo' : ''), '_blank');
+  $('bTeam').onclick = () => window.open('index.html?k=' + kid + (IS_DEMO ? '&demo' : ''), '_blank');
   $('bTon').onclick = () => st.set(`k/${kid}/meta/ton`, meta.ton === false);
+  $('bLos').onclick = () => st.set(`k/${kid}/meta/los`, !meta.los);
+  $('bLosReset').onclick = () => { if (confirm('Alle Lose löschen? Danach kann jede Person neu losen.')) st.remove(`k/${kid}/los`); };
   $('bDruck').onclick = drucken;
   $('bKurse').onclick = () => { localStorage.removeItem('svr-kid'); kid = ''; kursForm(); };
   $('bDel').onclick = kursLoeschen;
@@ -275,22 +284,23 @@ function vergleich(sp, L, sel) { if (!L) return null; let gesamt = 0; for (const
 function panelRennen(ze, s, sp) {
   const L = LOES?.[ze]?.[s], I = INA?.[ze]?.[s]?.r || {}, Vv = VA?.[ze]?.[s]?.r || {}, S = schlange(I, Vv), erste = S[0], tol = sp.toleranz || 0;
   let pruef = '<p class="hinweis">Noch keine Fertigmeldung offen.</p>';
+  const ohneL = L ? '' : '<p style="background:#7f1d1d;color:#fff;padding:10px 12px;border-radius:8px;font-size:16px;margin:0 0 12px">Lösung nicht geladen. Oben in der Karte „Lösung“ die Klartext-Datei laden. Ohne Lösung gibt es keine Prüfung (Grün und Rot) und keine Auflösung.</p>';
   if (erste) {
     const c = vergleich(sp, L, erste.sel), platz = freierPlatz(Vv), pts = sp.platzpunkte[platz - 1] || 0, schlecht = c && c.gesamt > tol;
     pruef = `<div style="border:3px solid var(--zc);border-radius:10px;padding:12px"><div class="btns" style="align-items:center"><b style="font:800 28px var(--hd)">Fertig ${platz}</b><b style="color:${TISCHE[erste.t].farbe};font:800 22px var(--hd);text-transform:uppercase">${esc(tischName(meta, erste.t))}</b>
       ${c ? `<b style="color:${schlecht ? 'var(--err)' : '#22c55e'}">${c.gesamt ? c.gesamt + ' falsch' : 'alles richtig'}${tol ? ` (Toleranz ${tol}: ${schlecht ? 'nicht bestanden' : 'bestanden'})` : ''}</b>` : '<span class="muted">ohne Lösung kein Vergleich</span>'}
-      <span style="flex:1"></span><button class="${schlecht ? 'warn' : ''}" id="bF">Fehler (${sp.strafeSek} s Sperre)</button><button class="go" id="bO">Richtig: Platz ${platz}, +${pts}</button></div>
-      <div class="scroll"><table style="margin-top:10px"><thead><tr><th class="n">Nr.</th><th class="n">Situation</th><th class="n">Tisch</th>${L ? '<th class="n">Lösung</th>' : ''}</tr></thead><tbody>${sp.karten.map(k => { const g = erste.sel?.[k.id], ok = L ? L[k.id].ok.includes(g) : null;
-        return `<tr${ok === false ? ' style="background:#3a1220"' : ''}><td class="n">${esc(k.nr)}</td><td class="n" style="white-space:normal">${esc(k.text)}</td><td class="n"><b style="color:${ok === false ? 'var(--err)' : ok ? '#22c55e' : 'inherit'}">${esc(g || '–')}</b></td>${L ? `<td class="n">${esc(L[k.id].ok.join(' oder '))}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>
+      <span style="flex:1"></span>${c ? `<span class="muted" style="font-size:14px">Vorschlag:</span>` : ''}<button class="${c && schlecht ? 'warn' : ''}" style="${c && schlecht ? 'font:800 19px var(--hd);text-transform:uppercase;box-shadow:0 0 0 4px rgba(220,38,38,.45)' : c ? 'opacity:.45' : ''}" id="bF">Fehler (${sp.strafeSek} s Sperre)</button><button class="${c && !schlecht ? 'go' : ''}" style="${c && !schlecht ? 'box-shadow:0 0 0 4px rgba(250,204,21,.45)' : c ? 'opacity:.45' : ''}" id="bO">Richtig: Platz ${platz}, +${pts} ${pts === 1 ? 'Punkt' : 'Punkte'}</button></div>
+      <div class="scroll"><table style="margin-top:10px"><thead><tr><th class="n">Nr.</th><th class="n">Situation</th><th class="n">Antwort des Tisches</th>${L ? '<th class="n">Lösung</th>' : ''}</tr></thead><tbody>${sp.karten.map(k => { const g = erste.sel?.[k.id], ok = L?.[k.id]?.ok || [], art = L ? bewerte(ok, g) : 'neutral';
+        return `<tr><td class="n">${esc(k.nr)}</td><td class="n" style="white-space:normal;font-size:14px;max-width:340px">${esc(k.text.split(':')[0])}</td><td class="n" style="white-space:normal">${kachel(g, katText(sp, g), art, true)}</td>${L ? `<td class="n" style="white-space:normal">${ok.map((o, i) => kachel(o, katText(sp, o), i ? 'alt' : 'ok', true)).join('')}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>
       ${S.length > 1 ? `<p class="hinweis">Danach in der Schlange: ${S.slice(1).map((m, i) => `Fertig ${platz + i + 1}: ${esc(tischName(meta, m.t))}`).join(' | ')}</p>` : ''}</div>`;
   }
   const zeilen = IDS.map(t => { const v = Vv[t] || {}, i = I[t]; let x;
-    if (v.st === 'ok') x = `<b style="color:#22c55e">Platz ${v.platz}, +${v.pts}</b> <button class="sm" data-zu="${t}">Urteil zurücknehmen</button>`;
+    if (v.st === 'ok') x = `<b style="color:#22c55e">Platz ${v.platz}, +${v.pts} ${v.pts === 1 ? 'Punkt' : 'Punkte'}</b> <button class="sm" data-zu="${t}">Urteil zurücknehmen</button>`;
     else if (v.st === 'fehler' && v.bis > st.now()) x = `<b style="color:var(--err)">Sperre <span data-bis="${v.bis}"></span></b> <button class="sm" data-su="${t}">Sperre aufheben</button>`;
     else if (i?.at && i.at > (v.t || 0)) x = '<b style="color:var(--zc)">gemeldet</b>';
     else x = `<span class="muted">${meta.offen ? 'arbeitet' : 'wartet'}${v.st === 'fehler' ? ' (nach Fehler)' : ''}</span> <button class="sm" data-mo="${t}" title="Falls das Gerät des Tisches ausfällt">Richtig von Hand</button> <button class="sm" data-mf="${t}" title="Falls das Gerät des Tisches ausfällt">Fehler von Hand</button>`;
     return `<tr><td class="n">${esc(tischName(meta, t))}</td><td class="n">${x}</td></tr>`; }).join('');
-  return `<div class="card"><h3>${esc(sp.titel)}</h3><div class="btns" style="margin-bottom:12px"><button id="bOffen" class="${meta.offen ? '' : 'go'}">${meta.offen ? 'Runde sperren' : 'Runde freigeben'}</button><button id="bReset">Runde zurücksetzen</button><span class="muted" style="align-self:center;font-size:14px">Platzpunkte ${sp.platzpunkte.join(', ')} · Sperre ${sp.strafeSek} s · Toleranz ${tol}</span></div>${pruef}<table style="margin-top:12px"><tbody>${zeilen}</tbody></table></div>`;
+  return `<div class="card"><h3>${esc(sp.titel)}</h3><div class="btns" style="margin-bottom:12px"><button id="bOffen" class="${meta.offen ? '' : 'go'}">${meta.offen ? 'Runde sperren' : 'Runde freigeben'}</button><button id="bAufl" ${L ? '' : 'disabled title="Erst die Lösung laden"'}>${meta.aufl?.s === s ? 'Auflösung ausblenden' : 'Auflösung zeigen'}</button><button id="bReset">Runde zurücksetzen</button><span class="muted" style="align-self:center;font-size:14px">Platzpunkte ${sp.platzpunkte.join(', ')} · Sperre ${sp.strafeSek} s · Toleranz ${tol}</span></div>${ohneL}${pruef}<table style="margin-top:12px"><tbody>${zeilen}</tbody></table></div>`;
 }
 async function rennenOk(ze, s, sp, t, sel, hand) {
   const platz = freierPlatz(VA?.[ze]?.[s]?.r), pts = sp.platzpunkte[platz - 1] || 0, c = vergleich(sp, LOES?.[ze]?.[s], sel);
@@ -306,7 +316,7 @@ async function rennenFehler(ze, s, sp, t, sel, hand) {
 // Knöpfe der drei Spielarten verdrahten
 function panelBinden(ze, s, sp) {
   const M = `k/${kid}/meta`, L = LOES?.[ze]?.[s];
-  if ($('bOffen')) $('bOffen').onclick = () => st.set(`${M}/offen`, !meta.offen);
+  if ($('bOffen')) $('bOffen').onclick = () => st.update(M, meta.offen ? { offen: false } : { offen: true, aufl: null }); // Freigeben blendet eine alte Auflösung aus, sonst sehen die Tische keine Fragen
   if (sp.art === 'tipp') {
     $('bAufl').onclick = () => st.update(M, meta.aufl?.s === s ? { aufl: null } : { offen: false, aufl: { s, karten: L } });
     $('bReset').onclick = () => { if (confirm('Alle Tipps dieses Einstiegs löschen?')) st.remove(`k/${kid}/in/${ze}/${s}`); };
@@ -336,6 +346,8 @@ function panelBinden(ze, s, sp) {
     app.querySelectorAll('[data-su]').forEach(b => b.onclick = () => st.remove(`k/${kid}/v/${ze}/${s}/r/${b.dataset.su}`));
     app.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => rennenOk(ze, s, sp, Number(b.dataset.mo), null, true));
     app.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => rennenFehler(ze, s, sp, Number(b.dataset.mf), null, true));
+    // Auflösung: Lösung und Begründung je Karte am Beamer und auf den Geräten, Runde dabei gesperrt
+    $('bAufl').onclick = () => st.update(M, meta.aufl?.s === s ? { aufl: null } : { offen: false, aufl: { s, karten: L } });
     $('bReset').onclick = async () => {
       if (!confirm(`Alle Meldungen und Urteile im ${sp.titel} löschen? Die Platzpunkte werden abgezogen.`)) return;
       for (const [t, v] of Object.entries(Vv)) if (v?.st === 'ok' && v.pts) await zaehle(Number(t), s, 'platz', -v.pts);
@@ -347,20 +359,20 @@ function panelBinden(ze, s, sp) {
 // Punktetabelle: jedes Spiel eine Spalte, dazu Summen und Rang
 function tabelle() {
   const cols = spalten(), sum = IDS.map(t => gesamtPunkte(P, t));
-  return `<div class="scroll"><table><thead><tr><th class="n">Tisch</th>${cols.map(([ze, s]) => `<th>${ZEN[ze].kurz}<br>${esc(ZEN[ze].spiele[s].titel)}</th>`).join('')}<th>ZE 5</th><th>ZE 6</th><th>Gesamt</th><th>Rang</th></tr></thead><tbody>
-    ${IDS.map((t, i) => `<tr style="--c:${TISCHE[t].farbe}"><td class="n"><i></i>${esc(tischName(meta, t))}</td>${cols.map(([ze, s]) => `<td>${spielPunkte(P, ze, s, t) || ''}</td>`).join('')}<td class="s">${zePunkte(P, 'ze5', t)}</td><td class="s">${zePunkte(P, 'ze6', t)}</td><td class="g">${sum[i]}</td><td>${sum[i] > 0 ? rang(sum, sum[i]) + '.' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="scroll"><table><thead><tr><th class="n">Tisch</th>${cols.map(([ze, s]) => `<th>${ZEN[ze].kurz}<br>${esc(ZEN[ze].spiele[s].titel)}</th>`).join('')}${ZE_IDS.map(z => `<th>${ZEN[z].kurz}</th>`).join('')}<th>Gesamt</th><th>Rang</th></tr></thead><tbody>
+    ${IDS.map((t, i) => `<tr style="--c:${TISCHE[t].farbe}"><td class="n"><i></i>${esc(tischName(meta, t))}</td>${cols.map(([ze, s]) => `<td>${spielPunkte(P, ze, s, t) || ''}</td>`).join('')}${ZE_IDS.map(z => `<td class="s">${zePunkte(P, z, t)}</td>`).join('')}<td class="g">${sum[i]}</td><td>${sum[i] > 0 ? rang(sum, sum[i]) + '.' : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 // Punktestand als Druckansicht in einem eigenen Fenster; im Druckdialog „Als PDF speichern“ wählen
 function drucken() {
-  const cols = spalten(), z = IDS.map(t => ({ t, per: cols.map(([ze, s]) => spielPunkte(P, ze, s, t)), z5: zePunkte(P, 'ze5', t), z6: zePunkte(P, 'ze6', t), sum: gesamtPunkte(P, t) })).sort((a, b) => b.sum - a.sum || a.t - b.t);
+  const cols = spalten(), z = IDS.map(t => ({ t, per: cols.map(([ze, s]) => spielPunkte(P, ze, s, t)), zs: ZE_IDS.map(ze => zePunkte(P, ze, t)), sum: gesamtPunkte(P, t) })).sort((a, b) => b.sum - a.sum || a.t - b.t);
   const sums = z.map(x => x.sum), sieger = z.filter(x => x.sum === sums[0] && x.sum > 0).map(x => tischName(meta, x.t));
   const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Punktestand ${esc(meta.name || kid)}</title><style>body{font-family:Arial,sans-serif;margin:14mm;color:#111}h1{font-size:20pt;margin:0 0 2mm}p{margin:0 0 4mm;color:#444}.s{font-size:15pt;color:#111;margin:4mm 0 6mm}table{border-collapse:collapse;width:100%;font-size:10pt}th,td{border-bottom:1px solid #999;padding:2mm 1.5mm;text-align:right}th{vertical-align:bottom}th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}td i{display:inline-block;width:4mm;height:4mm;margin-right:2mm;vertical-align:-0.5mm}td.g{font-weight:700;font-size:12pt}@page{size:A4 landscape}</style></head><body>
-    <h1>Arena Grundrechte: Punktestand</h1><p>Kurs ${esc(meta.name || 'ohne Namen')} | ZE 5 ${esc(datum(meta.d5) || 'ohne Datum')} | ZE 6 ${esc(datum(meta.d6) || 'ohne Datum')} | Stand ${new Date().toLocaleDateString('de-DE')}</p>
-    <p class="s">${sieger.length ? (sieger.length > 1 ? 'Sieger (punktgleich): ' : 'Sieger: ') + esc(sieger.join(' und ')) + ' mit ' + sums[0] + ' Punkten' : 'Noch keine Punkte vergeben'}</p>
-    <table><tr><th>Rang</th><th>Tisch</th>${cols.map(([ze, s]) => `<th>${ZEN[ze].kurz}<br>${esc(ZEN[ze].spiele[s].titel)}</th>`).join('')}<th>ZE 5</th><th>ZE 6</th><th>Gesamt</th></tr>
-    ${z.map(x => `<tr><td>${rang(sums, x.sum)}.</td><td><i style="background:${TISCHE[x.t].farbe}"></i>Tisch ${x.t} ${esc(tischName(meta, x.t))}</td>${x.per.map(v => `<td>${v || ''}</td>`).join('')}<td>${x.z5}</td><td>${x.z6}</td><td class="g">${x.sum}</td></tr>`).join('')}</table>
-    <p style="margin-top:6mm">Gleiche Summe ergibt den gleichen Rang. Der Punktestand aus ZE 5 läuft in ZE 6 weiter.</p></body></html>`;
+    <h1>Arena Grundrechte: Punktestand</h1><p>Kurs ${esc(meta.name || 'ohne Namen')} | ${ZE_IDS.map(ze => ZEN[ze].kurz + ' ' + esc(datum(meta['d' + ze.slice(2)]) || 'ohne Datum')).join(' | ')} | Stand ${new Date().toLocaleDateString('de-DE')}</p>
+    <p class="s">${sieger.length ? (sieger.length > 1 ? 'Sieger (punktgleich): ' : 'Sieger: ') + esc(sieger.join(' und ')) + ' mit ' + sums[0] + (sums[0] === 1 ? ' Punkt' : ' Punkten') : 'Noch keine Punkte vergeben'}</p>
+    <table><tr><th>Rang</th><th>Tisch</th>${cols.map(([ze, s]) => `<th>${ZEN[ze].kurz}<br>${esc(ZEN[ze].spiele[s].titel)}</th>`).join('')}${ZE_IDS.map(ze => `<th>${ZEN[ze].kurz}</th>`).join('')}<th>Gesamt</th></tr>
+    ${z.map(x => `<tr><td>${rang(sums, x.sum)}.</td><td><i style="background:${TISCHE[x.t].farbe}"></i>Tisch ${x.t} ${esc(tischName(meta, x.t))}</td>${x.per.map(v => `<td>${v || ''}</td>`).join('')}${x.zs.map(v => `<td>${v}</td>`).join('')}<td class="g">${x.sum}</td></tr>`).join('')}</table>
+    <p style="margin-top:6mm">Gleiche Summe ergibt den gleichen Rang. Der Punktestand läuft über ${ZE_SPANNE} weiter.</p></body></html>`;
   const w = window.open('', 'druck'); if (!w) return alert('Bitte Pop-ups für diese Seite erlauben.');
   w.document.write(html); w.document.close(); w.focus(); w.print();
 }

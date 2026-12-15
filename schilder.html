@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tischschilder | Arena Grundrechte</title>
+<style>
+@page{size:A4 landscape;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;background:#555;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hint{max-width:900px;margin:16px auto;padding:12px 16px;background:#fff;border-radius:8px;font:16px Arial,sans-serif}
+.blatt{width:297mm;height:210mm;margin:10mm auto;background:#fff;display:grid;grid-template-rows:1fr 1fr;page-break-after:always;break-after:page;overflow:hidden}
+.seite{background:var(--c);color:var(--a);display:flex;align-items:center;justify-content:center;gap:14mm;padding:0 16mm;position:relative}
+.seite.oben{transform:rotate(180deg)}
+.seite svg{width:62mm;height:74mm;flex:0 0 auto}
+.txt{display:flex;flex-direction:column}
+.name{font-weight:800;font-size:27mm;line-height:1;text-transform:uppercase;letter-spacing:.5mm}
+.nr{font-weight:800;font-size:15mm;margin-top:3mm}
+.falz{position:absolute;left:0;right:0;bottom:0;border-bottom:.4mm dashed rgba(0,0,0,.35)}
+@media print{body{background:#fff}.hint{display:none}.blatt{margin:0}}
+</style></head><body>
+<div class="hint">Tischschilder als Dachaufsteller: A4 quer, farbig, beidseitig lesbar. Drucken mit Strg+P, Querformat, Ränder „Keine“, Hintergrundgrafiken an. Danach an der gestrichelten Linie falten. Über die Konsole geöffnet stehen die Vereinsnamen des Kurses darauf.</div>
+<div id="app"></div>
+<script type="module">
+import { IDS, TISCHE, tischName, wappen } from './js/tische.js';
+import { openStore, esc } from './js/store.js';
+const kid = (new URLSearchParams(location.search).get('k') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+let meta = null;
+if (kid) { try { const st = await openStore(); await st.anon(); meta = await new Promise(r => st.on(`k/${kid}/meta`, r)); } catch {} }
+const seite = (t, oben) => `<div class="seite${oben ? ' oben' : ''}" style="--c:${TISCHE[t].farbe};--a:${TISCHE[t].auf}">${wappen(t)}<div class="txt"><span class="name">${esc(tischName(meta, t))}</span><span class="nr">Tisch ${t}</span></div>${oben ? '' : '<span class="falz"></span>'}</div>`;
+document.getElementById('app').innerHTML = IDS.map(t => `<div class="blatt">${seite(t, true)}${seite(t, false)}</div>`).join('');
+</script>
+</body></html>

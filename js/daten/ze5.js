@@ -2,11 +2,13 @@
 // Öffentliche Daten: Phasenplan, Spiele, Karten. Die Lösungen stehen NICHT hier, sondern verschlüsselt in js/loesung.enc.js.
 // Quelle: 2026-11-24_SVR_ZE05_Grundrechtsfaehigkeit_Lehrskript.docx und _Uebungen.docx. Inhalte nicht eigenmächtig ändern.
 
-const AMPEL_TURNIER = [
-  { id: 'gruen', text: 'Grün: darf rein' },
-  { id: 'gelb', text: 'Gelb: darf nur über eine andere Tür' },
-  { id: 'rot', text: 'Rot: darf nicht rein' },
+// Knopftexte ohne Doppelpunkt: Die Seiten zeigen den Text bis zum ersten Doppelpunkt. Entscheidung Jürgen 09.12.2026.
+const AMPEL = [
+  { id: 'gruen', text: 'Rein' },
+  { id: 'gelb', text: 'Andere Tür' },
+  { id: 'rot', text: 'Bleibt draußen' },
 ];
+const AMPEL_TURNIER = AMPEL;
 
 export const ZE5 = {
   id: 'ze5',
@@ -15,30 +17,25 @@ export const ZE5 = {
   thema: 'Grundrechtsfähigkeit und Grundrechtsmündigkeit',
   farbe: '#22d3ee',
 
-  // Phasenplan: [von Minute, bis Minute, Name, Spiel (falls eines dazugehört)]
+  // Phasenplan Block 1, zweite Hälfte: [von Minute, bis Minute, Name, Spiel (falls eines dazugehört)]
+  // Neu am 15.12.2026 (Auftrag Jürgen: ZE 4 bis 6 in 2 mal 90 Minuten, Infoblätter vorab gelesen):
+  // Lesephasen A bis E nur noch als Auffrischen, Türsteher-Check und Exit-Ticket (Papier) gestrichen,
+  // Einstieg ohne Punkte aus dem Plan genommen (bleibt als Spiel abrufbar), Bonuskarten im Puffer.
+  // Fassung V2: Block 1, Minute 48 bis 90 (in der Konsole 0 bis 42).
   phasen: [
-    [0, 2, 'Ankommen'],
-    [2, 8, 'Einstieg: Die Tür zu Art. 8', 'einstieg'],
-    [8, 10, 'Übergang'],
-    // Entscheidung Jürgen 09.12.2026: Teil 1 von 8 auf 12 Minuten, dafür Turnier nur mit Karten 1 bis 5 (Kürzungsreserve des Lehrskripts)
-    [10, 22, 'Teil 1: Infotexte A bis D'],
-    [22, 34, 'Teil 2: Türsteher-Check'],
-    [34, 37, 'Übergang'],
-    [37, 45, 'Turnier: Personenkarten 1 bis 5', 'turnier'],
-    [45, 50, 'Pause'],
-    [50, 53, 'Fragefenster', 'einstieg'],
-    [53, 55, 'Übergang'],
-    [55, 61, 'Infotext E: Mündigkeit'],
-    [61, 71, 'Teil 3: Fälle 1 bis 4 in Paaren', 'faelle'],
-    [71, 78, 'Auswertung der Fälle', 'faelle'],
-    [78, 80, 'Fragefenster'],
-    [80, 82, 'Scharnierfrage', 'scharnier'],
-    [82, 87, 'Exit-Ticket'],
-    [87, 90, 'Abschluss: Siegertisch'],
+    [0, 2, 'Spielregeln: Turnier Karte für Karte'],
+    [2, 4, 'Auffrischen: Infoblätter Grundrechtsfähigkeit und Grundrechtsmündigkeit'],
+    [4, 16, 'Türsteher-Turnier: Personenkarten 1 bis 5', 'turnier'],
+    [16, 23, 'Fälle 1 bis 4 zu zweit', 'faelle'],
+    [23, 29, 'Auswertung der Fälle', 'faelle'],
+    [29, 31, 'Scharnierfrage', 'scharnier'],
+    [31, 34, 'Sicherung ZE 5'],
+    [34, 38, 'Puffer oder Bonuskarten 8 und 9', 'bonus'],
+    [38, 42, 'Fragen, Zwischenstand, Ende Block 1'],
   ],
 
   // Reihenfolge der Spiele in Konsole und Punktetabelle
-  reihenfolge: ['einstieg', 'turnier', 'bonus', 'faelle', 'scharnier', 'extra'],
+  reihenfolge: ['turnier', 'faelle', 'scharnier', 'bonus', 'einstieg', 'extra'],
 
   spiele: {
     // Tipps ohne Punkte. Die Tische tippen vor der Erarbeitung, nach der Pause stehen Tipp und Auflösung nebeneinander.
@@ -47,11 +44,7 @@ export const ZE5 = {
       titel: 'Einstieg: Wer darf rein?',
       tuer: 'Art. 8 GG: Versammlung',
       auftrag: 'Vor dieser Tür steht Art. 8 GG. Wer darf hinein? Je Person 20 Sekunden beraten, dann eine Karte wählen.',
-      wahl: [
-        { id: 'gruen', text: 'Grün: rein' },
-        { id: 'gelb', text: 'Gelb: unsicher' },
-        { id: 'rot', text: 'Rot: raus' },
-      ],
+      wahl: AMPEL,
       karten: [
         { id: 'e1', nr: '1', text: 'Hermann D., 45, in Neustadt in Hessen geboren' },
         { id: 'e2', nr: '2', text: 'A., syrischer Staatsangehöriger' },
@@ -94,17 +87,18 @@ export const ZE5 = {
       ],
     },
 
-    // Punkte von Hand. Die Fälle selbst stehen auf dem Fallblatt (Papier).
+    // Punkte von Hand. Die Sachverhalte stehen seit 15.12.2026 auf den Geräten der Tische (kein Fallblatt mehr nötig).
+    // Texte unverändert aus 2026-11-24_SVR_ZE05_Grundrechtsfaehigkeit_Uebungen.docx, Arbeitsblatt 8.
     faelle: {
       art: 'hand',
       titel: 'Fälle 1 bis 4',
-      auftrag: 'Zu zweit: Grundrecht benennen, Türsteher-Check durchgehen, Ergebnis mit Begründung aufschreiben.',
+      auftrag: 'Zu zweit: Grundrecht benennen, prüfen, wer Träger ist und ob die Person das Grundrecht selbst ausüben kann, Ergebnis mit Begründung festhalten. Am Tisch übernimmt ein Paar den ersten, ein anderes Paar den zweiten Fall.',
       verteilung: 'Tisch 1 bis 3: Fall 1 und 3. Tisch 4 bis 6: Fall 2 und 4.',
       faelle: [
-        { id: 'f1', nr: '1', text: 'Darts-Club' },
-        { id: 'f2', nr: '2', text: 'Der spanische Kegelclub' },
-        { id: 'f3', nr: '3', text: 'Die Schülerzeitung' },
-        { id: 'f4', nr: '4', text: 'Der Erlebnisdemonstrant' },
+        { id: 'f1', nr: '1', text: 'Darts-Club', tische: [1, 2, 3], sv: 'Der 45-jährige Hermann D. möchte mit Freunden einen Darts-Club gründen. Vereinslokal soll die Gaststätte „Zur Bierquelle“ in seiner Geburtsstadt Neustadt in Hessen werden.' },
+        { id: 'f2', nr: '2', text: 'Der spanische Kegelclub', tische: [4, 5, 6], sv: 'Der 45-jährige Miguel X. ist spanischer Staatsbürger und lebt seit fünf Jahren in Saarbrücken. Er will einen Verein gründen, um die Sportart Bolo Palma bekannter zu machen.' },
+        { id: 'f3', nr: '3', text: 'Die Schülerzeitung', tische: [1, 2, 3], sv: 'Die 14-jährige afghanische Staatsbürgerin Ava ist vor zwei Jahren nach Deutschland geflüchtet und besucht eine Schule in Saarlouis. Sie will eine Schülerzeitung über Geschichten geflüchteter Kinder herausgeben. Den Aufbau hat sie mit einem Lehrer besprochen, den Druck über den Hausmeister organisiert, die Kosten übernimmt der Schulverein.' },
+        { id: 'f4', nr: '4', text: 'Der Erlebnisdemonstrant', tische: [4, 5, 6], sv: 'Daniel ist 13 Jahre alt, in Saarbrücken geboren und aufgewachsen. Seit Wochen verfolgt er im Netz Videos von brennenden Barrikaden und Zusammenstößen mit der Polizei. Als in Saarbrücken eine Demonstration und eine Gegenkundgebung angekündigt werden, will er unbedingt teilnehmen, egal bei welcher.' },
       ],
       knoepfe: [
         { id: 'blatt', text: 'Fall mit begründetem Ergebnis', punkte: 1, max: 2 },

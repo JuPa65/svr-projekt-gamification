@@ -1,9 +1,13 @@
 // Gemeinsame Regeln für Konsole, Beamer und Team-Seite: Spiele, Punkte, Uhr.
+import { ZE4 } from './daten/ze4.js';
 import { ZE5 } from './daten/ze5.js';
 import { ZE6 } from './daten/ze6.js';
 
-export const ZEN = { ze5: ZE5, ze6: ZE6 };
-export const ZE_IDS = ['ze5', 'ze6'];
+export const ZEN = { ze4: ZE4, ze5: ZE5, ze6: ZE6 };
+export const ZE_IDS = ['ze4', 'ze5', 'ze6'];
+export const ERSTE_ZE = ZE_IDS[0];
+// Für Überschriften: „ZE 4 bis 6“
+export const ZE_SPANNE = 'ZE ' + ZE_IDS[0].slice(2) + ' bis ' + ZE_IDS[ZE_IDS.length - 1].slice(2);
 
 // Knöpfe, mit denen die Lehrkraft in einem Spiel Punkte vergibt. Jeder Knopf zählt in einem eigenen Feld.
 export function knoepfe(sp) {
@@ -28,8 +32,18 @@ const summe = o => Object.values(o || {}).reduce((a, b) => a + (Number(b) || 0),
 export const spielPunkte = (P, ze, s, t) => summe(P?.[ze]?.[s]?.[t]);
 export const zePunkte = (P, ze, t) => ZEN[ze].reihenfolge.reduce((a, s) => a + spielPunkte(P, ze, s, t), 0);
 export const gesamtPunkte = (P, t) => ZE_IDS.reduce((a, ze) => a + zePunkte(P, ze, t), 0);
-// Der Punktestand aus ZE 5 läuft in ZE 6 weiter: in ZE 6 zeigt die Säule die Summe aus beiden.
-export const standPunkte = (P, ze, t) => (ze === 'ze6' ? gesamtPunkte(P, t) : zePunkte(P, 'ze5', t));
+// Der Punktestand läuft von ZE 4 über ZE 5 in ZE 6 weiter: die Säule zeigt die Summe bis zur aktuellen ZE.
+export const standPunkte = (P, ze, t) => ZE_IDS.slice(0, ZE_IDS.indexOf(ze) + 1).reduce((a, z) => a + zePunkte(P, z, t), 0);
+// ---------- Kacheln für Auflösungen: Buchstabe mit Bedeutung, farbig ----------
+// Bewertung einer Wahl g gegen die Lösungsliste ok: erste Lösung grün, weitere vertretbare gelb, sonst rot
+export const bewerte = (ok, g) => (!g ? 'leer' : ok?.[0] === g ? 'ok' : ok?.includes(g) ? 'alt' : 'f');
+const KF = { ok: ['#16a34a', '#fff'], alt: ['#eab308', '#111'], f: ['#dc2626', '#fff'], leer: ['#374151', '#fff'], neutral: ['#1e3a5f', '#fff'] };
+const ent = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Kachel: id = Buchstabe, text = Bedeutung („A: …“ wird ohne den Buchstaben gezeigt), art = ok | alt | f | leer | neutral
+export function kachel(id, text, art = 'neutral', klein = false) {
+  const [bg, fg] = KF[art] || KF.neutral, t = String(text || '').replace(/^[A-Z]:\s*/, '');
+  return `<span style="display:inline-flex;align-items:center;gap:8px;background:${bg};color:${fg};border-radius:8px;padding:${klein ? '3px 8px' : '6px 12px'};margin:2px 4px 2px 0;font-size:${klein ? '14px' : '17px'};line-height:1.25;vertical-align:middle"><b style="font-size:${klein ? '16px' : '22px'}">${ent(id || '–')}</b>${t ? `<span>${ent(t)}</span>` : ''}</span>`;
+}
 export const rang = (werte, w) => 1 + werte.filter(x => x > w).length;
 // Alle Spiele mit Punkten als [ze, spiel], für Punktetabelle und Druck
 export const spalten = () => ZE_IDS.flatMap(ze => ZEN[ze].reihenfolge.filter(s => hatPunkte(ZEN[ze].spiele[s])).map(s => [ze, s]));

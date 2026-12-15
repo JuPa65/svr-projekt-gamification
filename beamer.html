@@ -45,13 +45,13 @@
       <p class="phname" id="phName"></p>
       <div class="time" id="time">00:00</div>
       <div class="ribbon" id="ribbon"></div>
-      <div class="ribscale"><span>0 min</span><span>Pause</span><span>90 min</span></div></div>
+      <div class="ribscale" id="ribscale"><span>0 min</span><span></span><span></span></div></div>
       <p class="nextp" id="nextP"></p>
       <div class="join"><div id="qr" title="Groß anzeigen"></div><div><div class="note" style="margin:0">Mitmachen: QR-Code scannen, Kurscode</div><div class="code" id="code"></div></div></div></div>
     <div class="arena"><div class="games" id="games"></div><div id="frage" hidden></div><div class="board" id="board"></div><p class="note" id="hint"></p></div>
   </section>
   <section id="total" hidden>
-    <div class="win" id="win"><div class="spot"></div><div class="conf" id="conf"></div><div class="wc" id="wc"></div><p class="k">CHAMPION ZE 5 UND ZE 6</p><h2 id="winH"></h2><p id="winP"></p></div>
+    <div class="win" id="win"><div class="spot"></div><div class="conf" id="conf"></div><div class="wc" id="wc"></div><p class="k" id="winK">CHAMPION</p><h2 id="winH"></h2><p id="winP"></p></div>
     <div class="podium" id="podium"></div>
     <div class="scroll"><table id="tab"></table></div>
   </section>
@@ -65,7 +65,7 @@
 // Beamer-Seite: zeigt nur an, schreibt nichts und kennt keine Lösungen.
 import { openStore, esc, IS_DEMO } from './js/store.js';
 import { IDS, TISCHE, tischName, wappen } from './js/tische.js';
-import { ZEN, ZE_IDS, hatPunkte, spielPunkte, zePunkte, gesamtPunkte, standPunkte, rang, fuehrt, dauer, uhrVon, uhrRest, fmt, WAHLFARBE, schlange, meldungen, okAnzahl } from './js/spiel.js';
+import { ZEN, ZE_IDS, ERSTE_ZE, ZE_SPANNE, kachel, bewerte, hatPunkte, spielPunkte, zePunkte, gesamtPunkte, standPunkte, rang, fuehrt, dauer, uhrVon, uhrRest, fmt, WAHLFARBE, schlange, meldungen, okAnzahl } from './js/spiel.js';
 const $ = id => document.getElementById(id);
 const kid = (new URLSearchParams(location.search).get('k') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 let st, meta = null, P = {}, IN = {}, V = {}, da = {}, alt = null, tonFrei = false, gelaeutet = null, feierAlt;
@@ -90,7 +90,8 @@ function wav(notes) {
   }
   return enc(d, sr);
 }
-const NOTES = { ding: [[784, 0, 0.2, 0.55], [1175, 0.09, 0.35, 0.55]], fan: [[523, 0, 0.4, 0.5], [659, 0.13, 0.4, 0.5], [784, 0.26, 0.4, 0.5], [1047, 0.39, 0.7, 0.5]], alarm: [[880, 0, 0.28, 0.7], [880, 0.32, 0.28, 0.7], [880, 0.64, 0.28, 0.7]] };
+const NOTES = { ding: [[784, 0, 0.2, 0.55], [1175, 0.09, 0.35, 0.55]], fan: [[523, 0, 0.4, 0.5], [659, 0.13, 0.4, 0.5], [784, 0.26, 0.4, 0.5], [1047, 0.39, 0.7, 0.5]], alarm: [[880, 0, 0.28, 0.7], [880, 0.32, 0.28, 0.7], [880, 0.64, 0.28, 0.7]],
+  los: [[294, 0, 0.18, 0.75], [294, 0.22, 0.18, 0.75], [440, 0.44, 0.75, 0.8], [587, 0.44, 0.75, 0.45]] }; // los: Anpfiff bei „Runde freigeben“, tiefer als die Bewertungstöne
 const SND = { applaus: 'assets/applaus.mp3' };
 function play(k) {
   if (!tonFrei || meta?.ton === false) return;
@@ -125,9 +126,10 @@ function neu() { try { neuIntern(); } catch (e) { console.error(e); } }
 function neuIntern() {
   if (!da.m || !da.p || !da.i || !da.v) return;
   if (!meta) { $('play').hidden = true; $('total').hidden = true; $('leer').hidden = false; $('leer').textContent = `Kurs ${kid} ist nicht angelegt.`; alt = null; return; }
-  const ze = meta.ze || 'ze5', ges = meta.ansicht === 'gesamt', stand = IDS.map(t => standPunkte(P, ze, t));
+  const ze = meta.ze || ERSTE_ZE, ges = meta.ansicht === 'gesamt', stand = IDS.map(t => standPunkte(P, ze, t));
   const s = meta.spiel?.[ze], sp = ZEN[ze].spiele[s], ort = `${ze}/${s}/${meta.karte || ''}`;
-  const jetzt = { ze, ges, stand, lead: fuehrt(IDS, stand), ort, k: IDS.map(t => status(ze, s, sp, t).k) };
+  const jetzt = { ze, ges, stand, lead: fuehrt(IDS, stand), ort, k: IDS.map(t => status(ze, s, sp, t).k), offen: !!meta.offen };
+  if (alt && alt.ze === ze && !ges && jetzt.offen && !alt.offen) { play('los'); toast('Los geht’s', sp?.titel || ''); }
   if (alt && alt.ort === ort && !ges) IDS.forEach((t, i) => { // Meldungen und Fehler ansagen
     const a = alt.k[i], n = jetzt.k[i];
     if (n === 'gem' && a !== 'gem') { play('ding'); toast('Gemeldet', tischName(meta, t), t); }
@@ -149,13 +151,14 @@ function neuIntern() {
 // ---------- Anzeige ----------
 function zeichne() {
   $('leer').hidden = true;
-  const ze = meta.ze || 'ze5', z = ZEN[ze], ges = meta.ansicht === 'gesamt';
+  const ze = meta.ze || ERSTE_ZE, z = ZEN[ze], ges = meta.ansicht === 'gesamt';
   document.documentElement.style.setProperty('--zc', ges ? '#facc15' : z.farbe);
-  $('circ').textContent = ges ? '5+6' : z.kurz.replace('ZE ', '0');
-  $('hZe').textContent = ges ? 'Champion' : z.kurz + ' ' + z.titel;
-  $('hSub').textContent = ges ? 'Gesamtwertung ZE 5 und ZE 6' : z.thema;
+  $('circ').textContent = ges ? ZE_IDS.map(k => k.slice(2)).join('') : z.kurz.replace('ZE ', '0');
+  $('hZe').textContent = ges ? 'Champion' : z.titel;
+  $('hSub').textContent = ges ? 'Gesamtwertung ' + ZE_SPANNE : z.thema;
+  $('winK').textContent = 'CHAMPION ' + ZE_SPANNE.toUpperCase();
   $('sync').textContent = (meta.name ? 'Kurs ' + meta.name + '  |  ' : '') + 'Code ' + kid + (IS_DEMO ? '  |  DEMO' : '');
-  $('tabs').innerHTML = ZE_IDS.map(k => `<span class="${!ges && k === ze ? 'on' : ''}">${ZEN[k].kurz} ${esc(ZEN[k].titel)}</span>`).join('') + `<span class="${ges ? 'on' : ''}">Champion</span>`;
+  $('tabs').innerHTML = ZE_IDS.map(k => `<span class="${!ges && k === ze ? 'on' : ''}">${esc(ZEN[k].titel)}</span>`).join('') + `<span class="${ges ? 'on' : ''}">Champion</span>`;
   $('play').hidden = ges; $('total').hidden = !ges;
   if (ges) zeichneGesamt(); else zeichneSpiel(ze, z);
   ticker(ze, z, ges);
@@ -166,7 +169,7 @@ function status(ze, s, sp, t) {
   const slot = sp?.art === 'einzeln' ? meta.karte : sp?.art === 'rennen' ? 'r' : null; if (!slot) return { k: '', txt: '' };
   const I = IN?.[ze]?.[s]?.[slot], Vv = V?.[ze]?.[s]?.[slot], i = I?.[t], v = Vv?.[t];
   if (sp.art === 'einzeln') return v?.st === 'ok' ? { k: 'ok', txt: 'richtig' } : v?.st === 'f' ? { k: 'f', txt: 'falsch' } : i?.at ? { k: 'gem', txt: 'gemeldet als ' + (meldungen(I).findIndex(m => m.t === t) + 1) + '.' } : { k: '', txt: meta.offen ? 'überlegt' : '' };
-  if (v?.st === 'ok') return { k: 'ok', txt: `Platz ${v.platz}, +${v.pts}` };
+  if (v?.st === 'ok') return { k: 'ok', txt: `Platz ${v.platz}, +${v.pts} ${v.pts === 1 ? 'Punkt' : 'Punkte'}` };
   if (v?.st === 'fehler' && v.bis > st.now()) return { k: 'sp', txt: `Strafzeit <span data-bis="${v.bis}">${fmt((v.bis - st.now()) / 1000)}</span>` };
   if (i?.at && i.at > (v?.t || 0)) return { k: 'gem', txt: 'gemeldet: Fertig ' + (okAnzahl(Vv) + schlange(I, Vv).findIndex(m => m.t === t) + 1) };
   return { k: '', txt: meta.offen ? 'arbeitet ' + Object.keys(i?.sel || {}).length + '/' + sp.karten.length : 'wartet' };
@@ -175,7 +178,7 @@ const chip = (sp, g) => `<span class="chip" style="background:${WAHLFARBE[g] || 
 const dot = g => `<span class="dot" style="background:${g ? WAHLFARBE[g] : 'transparent'};${g ? '' : 'border:2px dashed #3a4f73'}"></span>`;
 // Großes Feld über der Tafel: Scharnierfrage, aktuelle Turnierkarte oder Einstieg
 function feld(ze, s, sp) {
-  if (sp?.art === 'anzeige') return `<div class="frage"><h2>${esc(sp.frage)}</h2><ol>${sp.antworten.map((a, i) => `<li><b>${i + 1}</b><span>${esc(a)}</span></li>`).join('')}</ol><p class="note">Alle zeigen gleichzeitig mit den Fingern 1 bis 4.</p></div>`;
+  if (sp?.art === 'anzeige') return `<div class="frage"><h2>${esc(sp.frage)}</h2><ol>${sp.antworten.map((a, i) => `<li><b>${i + 1}</b><span>${esc(a)}</span></li>`).join('')}</ol><p class="note">${esc(sp.hinweis || 'Alle zeigen gleichzeitig mit den Fingern 1 bis ' + sp.antworten.length + '.')}</p></div>`;
   if (sp?.art === 'einzeln') {
     const k = sp.karten.find(x => x.id === meta.karte); if (!k) return '';
     const a = meta.aufl?.s === s && meta.aufl.id === k.id ? meta.aufl : null, n = meldungen(IN?.[ze]?.[s]?.[k.id]).length;
@@ -184,9 +187,16 @@ function feld(ze, s, sp) {
   }
   if (sp?.art === 'tipp') {
     const T = IN?.[ze]?.[s]?.t || {}, a = meta.aufl?.s === s ? meta.aufl : null;
-    if (!a) return `<div class="frage"><p class="tuerz">Tür: ${esc(sp.tuer)}</p><h2>${esc(sp.titel)}</h2><ol>${sp.karten.map(k => `<li><b>${esc(k.nr)}</b><span>${esc(k.text)}</span></li>`).join('')}</ol><p class="note" style="font-size:18px">${meta.offen ? 'Je Person eine Farbe tippen: Grün rein, Gelb unsicher, Rot raus.' : 'Eingabe geschlossen.'} ${IDS.filter(t => Object.keys(T[t]?.sel || {}).length).length} von ${IDS.length} Tischen haben getippt.</p></div>`;
+    if (!a) return `<div class="frage"><p class="tuerz">Tür: ${esc(sp.tuer)}</p><h2>${esc(sp.titel)}</h2><ol>${sp.karten.map(k => `<li><b>${esc(k.nr)}</b><span>${esc(k.text)}</span></li>`).join('')}</ol><p class="note" style="font-size:18px">${meta.offen ? 'Je Person tippen: Grün rein, Gelb andere Tür, Rot bleibt draußen.' : 'Eingabe geschlossen.'} ${IDS.filter(t => Object.keys(T[t]?.sel || {}).length).length} von ${IDS.length} Tischen haben getippt.</p></div>`;
     return `<div class="frage"><p class="tuerz">Tür: ${esc(sp.tuer)} · Eure Tipps und die Auflösung</p><div class="scroll"><table class="tipps"><thead><tr><th class="n">Person</th>${IDS.map(t => `<th style="color:${TISCHE[t].farbe}">${esc(tischName(meta, t))}</th>`).join('')}<th>Lösung</th></tr></thead><tbody>
       ${sp.karten.map(k => `<tr><td class="n"><b>${esc(k.nr)}.</b> ${esc(k.text)}<br><span class="muted" style="font-size:15px">${esc(a.karten?.[k.id]?.text || '')}</span></td>${IDS.map(t => `<td>${dot(T[t]?.sel?.[k.id])}</td>`).join('')}<td>${(a.karten?.[k.id]?.ok || []).map(dot).join(' ')}</td></tr>`).join('')}</tbody></table></div></div>`;
+  }
+  // Kartenrennen: nach „Auflösung zeigen“ Lösung und Begründung je Karte
+  if (sp?.art === 'rennen' && meta.aufl?.s === s) {
+    const a = meta.aufl, kat = Object.values(sp.gruppen)[0].kat;
+    const kt = id => kat.find(c => c.id === id)?.text || '', R = IN?.[ze]?.[s]?.r || {};
+    return `<div class="frage"><p class="tuerz">${esc(sp.titel)} · Auflösung <span style="text-transform:none;font-size:15px">(grün richtig, gelb vertretbar, rot falsch)</span></p><ol>${sp.karten.map(k => { const ok = a.karten?.[k.id]?.ok || [];
+      return `<li><b>${esc(k.nr)}</b><span><strong style="font-size:20px">${esc(k.text.split(':')[0])}</strong><br>${ok.map((o, i) => kachel(o, kt(o), i ? 'alt' : 'ok')).join('')}<br><span style="font-size:15px">Tische: ${IDS.map(t => { const g = R[t]?.sel?.[k.id]; return g ? `<span style="white-space:nowrap">${esc(tischName(meta, t))} ${kachel(g, '', bewerte(ok, g), true)}</span>` : ''; }).join(' ')}</span><br><span class="muted" style="font-size:16px">${esc(a.karten?.[k.id]?.text || '')}</span></span></li>`; }).join('')}</ol></div>`;
   }
   return '';
 }
@@ -206,10 +216,11 @@ function zeichneSpiel(ze, z) {
     el.querySelector('.tname').textContent = tischName(meta, t);
     el.querySelector('.score').textContent = v[i];
     el.querySelector('.col i').style.height = Math.max(0, Math.min(v[i], scale)) / scale * 100 + '%';
-    el.querySelector('.det').textContent = [sp && hatPunkte(sp) ? sp.titel + ': ' + spielPunkte(P, ze, s, t) : '', ze === 'ze6' ? 'ZE 6: ' + zePunkte(P, 'ze6', t) : ''].filter(Boolean).join(' · ');
+    el.querySelector('.det').textContent = [sp && hatPunkte(sp) ? sp.titel + ': ' + spielPunkte(P, ze, s, t) : '', ze !== ERSTE_ZE ? z.kurz + ': ' + zePunkte(P, ze, t) : ''].filter(Boolean).join(' · ');
   });
-  $('hint').textContent = [frage ? '' : sp?.auftrag, ze === 'ze6' ? 'Der Punktestand aus ZE 5 läuft in ZE 6 weiter.' : ''].filter(Boolean).join(' ');
-  const u = uhrVon(meta, ze);
+  $('hint').textContent = [f ? '' : sp?.auftrag, ze !== ERSTE_ZE ? 'Der Punktestand aus den vorigen ZE läuft weiter.' : ''].filter(Boolean).join(' ');
+  const u = uhrVon(meta, ze), pz = z.phasen.find(p => p[2] === 'Pause');
+  $('ribscale').innerHTML = `<span>0 min</span><span>${pz ? 'Pause ab Minute ' + pz[0] : ''}</span><span>${z.phasen.at(-1)[1]} min</span>`;
   $('ribbon').innerHTML = z.phasen.map((p, i) => `<i style="flex:${p[1] - p[0]}" class="${p[2] === 'Pause' ? 'pause ' : p[3] && hatPunkte(z.spiele[p[3]]) ? 'pts ' : ''}${i === u.i ? 'on' : i < u.i ? 'done' : ''}"></i>`).join('');
 }
 function zeichneGesamt() {
@@ -218,10 +229,10 @@ function zeichneGesamt() {
   $('win').style.setProperty('--wc', best > 0 ? TISCHE[order[0]].farbe : '#facc15');
   $('wc').innerHTML = sieger.length === 1 ? wappen(sieger[0]) : '';
   $('winH').textContent = sieger.length ? sieger.map(t => tischName(meta, t)).join(' und ') : 'Noch keine Punkte';
-  $('winP').textContent = sieger.length ? best + ' Punkte aus ZE 5 und ZE 6' + (sieger.length > 1 ? ', punktgleich' : '') : '';
+  $('winP').textContent = sieger.length ? best + ' Punkte aus ' + ZE_SPANNE + (sieger.length > 1 ? ', punktgleich' : '') : '';
   const top = order.slice(0, 3), stufe = t => Math.min(3, rang(v, v[t - 1]));
   $('podium').innerHTML = [top[1], top[0], top[2]].filter(Boolean).map(t => `<div class="pod p${stufe(t)}" style="--c:${TISCHE[t].farbe}">${wappen(t)}<div class="nm">${esc(tischName(meta, t))}</div><div class="pt">${v[t - 1]} Punkte</div><div class="blk">${rang(v, v[t - 1])}</div></div>`).join('');
-  $('tab').innerHTML = `<thead><tr><th>Rang</th><th class="n">Verein</th><th>ZE 5</th><th>ZE 6</th><th>Gesamt</th></tr></thead><tbody>${order.map(t => `<tr style="--c:${TISCHE[t].farbe}"><td>${rang(v, v[t - 1])}.</td><td class="n"><i></i>${esc(tischName(meta, t))}</td><td>${zePunkte(P, 'ze5', t)}</td><td>${zePunkte(P, 'ze6', t)}</td><td class="g">${v[t - 1]}</td></tr>`).join('')}</tbody>`;
+  $('tab').innerHTML = `<thead><tr><th>Rang</th><th class="n">Verein</th>${ZE_IDS.map(k => `<th>${ZEN[k].kurz}</th>`).join('')}<th>Gesamt</th></tr></thead><tbody>${order.map(t => `<tr style="--c:${TISCHE[t].farbe}"><td>${rang(v, v[t - 1])}.</td><td class="n"><i></i>${esc(tischName(meta, t))}</td>${ZE_IDS.map(k => `<td>${zePunkte(P, k, t)}</td>`).join('')}<td class="g">${v[t - 1]}</td></tr>`).join('')}</tbody>`;
 }
 function feiern() {
   if (meta?.ansicht !== 'gesamt') return;
@@ -234,7 +245,7 @@ function feiern() {
 function ticker(ze, z, ges) {
   const w = IDS.map(t => ges ? gesamtPunkte(P, t) : standPunkte(P, ze, t)), order = [...IDS].sort((a, b) => w[b - 1] - w[a - 1] || a - b);
   const u = uhrVon(meta, ze), p = z.phasen[u.i] || z.phasen[0];
-  const teile = [ges ? 'Champion ZE 5 und ZE 6' : z.kurz + ' ' + z.titel, ges ? '' : 'Phase: ' + p[2], ...order.map(t => rang(w, w[t - 1]) + '. ' + tischName(meta, t) + ' ' + w[t - 1] + (w[t - 1] === 1 ? ' Punkt' : ' Punkte'))].filter(Boolean);
+  const teile = [ges ? 'Champion ' + ZE_SPANNE : z.titel, ges ? '' : 'Phase: ' + p[2], ...order.map(t => rang(w, w[t - 1]) + '. ' + tischName(meta, t) + ' ' + w[t - 1] + (w[t - 1] === 1 ? ' Punkt' : ' Punkte'))].filter(Boolean);
   const txt = '+++ ' + teile.join(' +++ ') + ' +++';
   if ($('tick').textContent !== txt) $('tick').textContent = txt;
 }
@@ -242,7 +253,7 @@ function takt() {
   if (!meta || !st || meta.ansicht === 'gesamt') return;
   let ende = false; document.querySelectorAll('[data-bis]').forEach(x => { const r = (Number(x.dataset.bis) - st.now()) / 1000; if (r <= 0) ende = true; else x.textContent = fmt(r); });
   if (ende) { play('ding'); return zeichne(); }
-  const ze = meta.ze || 'ze5', ph = ZEN[ze].phasen, u = uhrVon(meta, ze), p = ph[u.i] || ph[0], left = uhrRest(u, st.now()), dur = u.q || dauer(p);
+  const ze = meta.ze || ERSTE_ZE, ph = ZEN[ze].phasen, u = uhrVon(meta, ze), p = ph[u.i] || ph[0], left = uhrRest(u, st.now()), dur = u.q || dauer(p);
   $('phIdx').textContent = u.q ? 'Kurzwecker' : 'Phase ' + (u.i + 1) + ' von ' + ph.length;
   $('phSpan').textContent = u.q ? '' : 'Minute ' + p[0] + ' bis ' + p[1];
   $('phName').textContent = u.q ? 'Kurzwecker läuft' : p[2];
