@@ -1,5 +1,9 @@
 {
   "rules": {
+    "kurse": {
+      ".read": "auth != null && auth.uid === 'LEHRKRAFT_UID'",
+      ".write": "auth != null && auth.uid === 'LEHRKRAFT_UID'"
+    },
     "k": {
       "$kid": {
         ".read": "auth != null",

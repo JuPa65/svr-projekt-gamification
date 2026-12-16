@@ -4,6 +4,7 @@
 <style>
 .kgrid{display:grid;grid-template-columns:380px minmax(0,1fr);gap:18px}@media(max-width:1050px){.kgrid{grid-template-columns:minmax(0,1fr)}}
 .games{margin-bottom:14px}
+#hKurs{font-size:clamp(18px,1.7vw,26px);color:#dbe4f3} /* Kurs und Code größer, Wunsch Jürgen 16.12.2026 */
 .kr small{font-size:13px}
 .hinweis{font-size:15px;color:var(--muted);margin:0 0 12px}
 .undo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
@@ -75,9 +76,17 @@ function kursForm() {
   app.innerHTML = `<div class="card" style="max-width:680px"><h2>Neuer Kurs</h2><div class="form">
     <label>Kursname<input id="kn" placeholder="z. B. P 26/1 A"></label>${ZE_IDS.map(z => `<label>Datum ${ZEN[z].kurz}<input data-dz="${z}" type="date"></label>`).join('')}
     <button class="go" id="mk">Anlegen</button></div>
-    <h3 style="margin-top:24px">Vorhandenen Kurs öffnen</h3><div class="form"><label>Kurscode<input id="alt" size="8" style="text-transform:uppercase"></label><button id="op">Öffnen</button></div>
-    ${liste().length ? `<p class="muted">Kurse auf diesem Gerät:</p><div class="btns">${liste().map(x => `<button class="sm" data-kurs="${esc(x.kid)}">${esc(x.kid)} | ${esc(x.name || 'ohne Namen')}</button>`).join('')}</div>` : ''}</div>`;
-  app.querySelectorAll('[data-kurs]').forEach(b => b.onclick = () => oeffne(b.dataset.kurs));
+    <h3 style="margin-top:24px">Vorhandenen Kurs öffnen</h3><div class="form"><label>Kurs<select id="kw" style="min-width:min(360px,80vw)"></select></label><button id="opw">Öffnen</button></div>
+    <div class="form"><label>oder Kurscode<input id="alt" size="8" style="text-transform:uppercase"></label><button id="op">Öffnen</button></div></div>`;
+  // Aufklappliste aller Kurse: Kursverzeichnis in der Datenbank (alle Geräte) plus die Kurse auf diesem Gerät. Wunsch Jürgen 16.12.2026
+  const kursListe = idx => {
+    const m = new Map(liste().map(x => [x.kid, { name: x.name, t: x.d }]));
+    Object.entries(idx || {}).forEach(([k, v]) => m.set(k, { name: v.name, t: v.angelegt || m.get(k)?.t || 0, d: [v.d4, v.d5, v.d6].find(Boolean) }));
+    const alle = [...m].sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
+    $('kw').innerHTML = alle.length ? '<option value="">Kurs wählen</option>' + alle.map(([k, v]) => `<option value="${esc(k)}">${esc(v.name || 'ohne Namen')} | Code ${esc(k)}${v.d ? ' | ' + esc(v.d.split('-').reverse().join('.')) : ''}</option>`).join('') : '<option value="">Noch keine Kurse</option>';
+  };
+  kursListe(null); offs.push(st.on('kurse', kursListe));
+  $('kw').onchange = $('opw').onclick = () => { if ($('kw').value) oeffne($('kw').value); };
   $('mk').onclick = async () => {
     const k = neuerCode(), name = $('kn').value.trim();
     const daten = Object.fromEntries([...app.querySelectorAll('[data-dz]')].map(i => ['d' + i.dataset.dz.slice(2), i.value]));
@@ -87,17 +96,23 @@ function kursForm() {
   $('op').onclick = () => { const k = $('alt').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (k) oeffne(k); };
 }
 function oeffne(k) { kid = k; localStorage.setItem('svr-kid', k); verbinden(); }
+// Kursverzeichnis für die Aufklappliste: nur schreiben, wenn sich Name oder Datum geändert haben (meta ändert sich sonst ständig)
+let kvSig = '';
+function kursVerzeichnis(v) {
+  const e = { name: v.name || '', d4: v.d4 || '', d5: v.d5 || '', d6: v.d6 || '', angelegt: v.angelegt || 0 }, sig = kid + JSON.stringify(e);
+  if (sig !== kvSig) { kvSig = sig; Promise.resolve(st.set('kurse/' + kid, e)).catch(() => {}); }
+}
 async function kursLoeschen() {
   if (!confirm(`Kurs ${meta.name || kid} mit allen Punkten aus ${ZE_SPANNE} löschen?`)) return;
   if (!confirm('Wirklich löschen? Das lässt sich nicht rückgängig machen.')) return;
   const k = kid; localStorage.setItem('svr-liste', JSON.stringify(liste().filter(x => x.kid !== k))); localStorage.removeItem('svr-kid'); kid = '';
-  offs.forEach(f => f && f()); offs = []; await st.remove(`k/${k}`); kursForm();
+  offs.forEach(f => f && f()); offs = []; await st.remove(`kurse/${k}`).catch(() => {}); await st.remove(`k/${k}`); kursForm();
 }
 
 // ---------- Live-Daten ----------
 function verbinden() {
   offs.forEach(f => f && f()); offs = [];
-  offs.push(st.on(`k/${kid}/meta`, v => { if (!v) { if (kid) { localStorage.removeItem('svr-kid'); kid = ''; } return kursForm(); } meta = v; render(); }));
+  offs.push(st.on(`k/${kid}/meta`, v => { if (!v) { if (kid) { localStorage.removeItem('svr-kid'); kid = ''; } return kursForm(); } meta = v; kursVerzeichnis(v); render(); }));
   offs.push(st.on(`k/${kid}/p`, v => { P = v || {}; render(); }));
   offs.push(st.on(`k/${kid}/log`, v => { LOG = v || {}; render(); }));
   offs.push(st.on(`k/${kid}/in`, v => { INA = v || {}; render(); }));
