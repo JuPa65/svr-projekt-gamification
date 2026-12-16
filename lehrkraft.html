@@ -4,7 +4,8 @@
 <style>
 .kgrid{display:grid;grid-template-columns:380px minmax(0,1fr);gap:18px}@media(max-width:1050px){.kgrid{grid-template-columns:minmax(0,1fr)}}
 .games{margin-bottom:14px}
-#hKurs{font-size:clamp(18px,1.7vw,26px);color:#dbe4f3} /* Kurs und Code größer, Wunsch Jürgen 16.12.2026 */
+#hKurs{font-size:clamp(18px,1.7vw,26px);color:#dbe4f3}
+.qrk{width:200px;background:#fff;padding:8px;border-radius:8px}.qrk svg{width:100%;height:auto;display:block} /* Kurs und Code größer, Wunsch Jürgen 16.12.2026 */
 .kr small{font-size:13px}
 .hinweis{font-size:15px;color:var(--muted);margin:0 0 12px}
 .undo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
@@ -15,6 +16,7 @@ ol.fr{margin:8px 0 0;padding-left:1.4em}ol.fr li{margin:4px 0}
   <div class="sync" id="hUser"></div></div>
   <nav class="tabs" id="tabs"></nav></header>
 <main id="app"><p class="muted">Lade …</p></main>
+<script src="js/qrcode.js"></script>
 <script type="module">
 import { openStore, esc, IS_DEMO } from './js/store.js';
 import { LEHRKRAFT_EMAIL } from './js/config.js';
@@ -97,7 +99,7 @@ function kursForm() {
 }
 function oeffne(k) { kid = k; localStorage.setItem('svr-kid', k); verbinden(); }
 // Kursverzeichnis für die Aufklappliste: nur schreiben, wenn sich Name oder Datum geändert haben (meta ändert sich sonst ständig)
-let kvSig = '';
+let kvSig = '', qrC = { k: '', svg: '' };
 function kursVerzeichnis(v) {
   const e = { name: v.name || '', d4: v.d4 || '', d5: v.d5 || '', d6: v.d6 || '', angelegt: v.angelegt || 0 }, sig = kid + JSON.stringify(e);
   if (sig !== kvSig) { kvSig = sig; Promise.resolve(st.set('kurse/' + kid, e)).catch(() => {}); }
@@ -218,7 +220,11 @@ function renderIntern() {
     }
     mitte = games + info + undo + `<div class="card"><h3>Punktestand</h3>${tabelle()}</div>`;
   }
-  app.innerHTML = `<div class="kgrid"><div>${uhrK}${phK}${losK}${kursK}</div><div>${loesungKarte()}${mitte}</div></div>`;
+  // QR-Code zum Testen mit dem eigenen Handy, Wunsch Jürgen 16.12.2026
+  const tUrl = new URL('index.html?k=' + kid + (IS_DEMO ? '&demo' : ''), location.href).href;
+  if (qrC.k !== tUrl) { const q = qrcode(0, 'M'); q.addData(tUrl); q.make(); qrC = { k: tUrl, svg: q.createSvgTag({ cellSize: 6, margin: 1, scalable: true }) }; }
+  const qrK = `<div class="card"><h3>QR-Code zum Testen</h3><p class="hinweis">Mit dem eigenen Handy scannen. Für die Studierenden zeigt der Beamer denselben QR-Code.</p><div class="qrk">${qrC.svg}</div><p class="muted" style="font-size:14px;margin:8px 0 0;word-break:break-all">Kurscode ${esc(kid)} · ${esc(tUrl)}</p></div>`;
+  app.innerHTML = `<div class="kgrid"><div>${uhrK}${phK}${losK}${kursK}${qrK}</div><div>${loesungKarte()}${mitte}</div></div>`;
   loesungBinden();
   if (!ges) panelBinden(ze, s, sp);
 
