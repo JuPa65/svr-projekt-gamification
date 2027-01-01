@@ -56,7 +56,7 @@ export const ZE6 = {
     },
 
     // Punkte von Hand. Sachverhalte und Normen stehen seit 15.12.2026 auf den Geräten der Tische (kein Fallblatt mehr nötig).
-    // Texte unverändert aus 2026-11-24_SVR_ZE06_Verzicht-Sonderstatus_Uebungen.docx, Arbeitsblatt 3.
+    // Texte unverändert aus 2026-11-24_SVR_ZE06_Verzicht-Sonderstatus_Uebungen.docx, Arbeitsblatt 3. Ausnahme Fall b: Anlass und KCanG-Normen am 01.01.2027 angepasst.
     gericht: {
       art: 'hand',
       titel: 'Fallgericht',
@@ -69,11 +69,12 @@ export const ZE6 = {
             ['§ 81a Abs. 2 StPO', 'Die Anordnung steht dem Richter, bei Gefährdung des Untersuchungserfolges durch Verzögerung auch der Staatsanwaltschaft und ihren Ermittlungspersonen (§ 152 des Gerichtsverfassungsgesetzes) zu. Die Entnahme einer Blutprobe bedarf abweichend von Satz 1 keiner richterlichen Anordnung, wenn bestimmte Tatsachen den Verdacht begründen, dass eine Straftat nach … § 316 des Strafgesetzbuchs begangen worden ist.'],
           ] },
         { id: 'b', nr: 'b', text: 'Die „freiwillige“ Wohnungsdurchsuchung', anklage: 4, verteidigung: 5, gericht: 6,
-          sv: 'Bei einem anderen Einsatz in einem Mehrparteienhaus riechen Sie im Flur starken Cannabisgeruch, der eindeutig aus einer Wohnung kommt. Sie klopfen: „Polizei A-Stadt, Polizeikommissar XY.“ Ein Mann öffnet. Er wirkt sehr schläfrig und desorientiert. Auf den Geruch angesprochen, bestreitet er, Cannabis in der Wohnung zu haben, und sagt: „Dann sehen Sie doch selbst nach.“ Ist das ein wirksamer Verzicht auf den Schutz der Wohnung (Art. 13 Abs. 1 GG)?',
+          sv: 'Bei einem anderen Einsatz zeigt ein Nachbar an, dass in einer Wohnung seines Mehrparteienhauses seit Wochen Jugendliche ein und aus gehen und dort Cannabis kaufen. Sie klopfen an dieser Wohnung: „Polizei A-Stadt, Polizeikommissar XY.“ Ein Mann öffnet. Er wirkt sehr schläfrig und desorientiert. Auf die Anzeige angesprochen, bestreitet er, Cannabis zu verkaufen, und sagt: „Dann sehen Sie doch selbst nach.“ Ist das ein wirksamer Verzicht auf den Schutz der Wohnung (Art. 13 Abs. 1 GG)?',
           normen: [
             ['Art. 13 Abs. 2 GG', 'Durchsuchungen dürfen nur durch den Richter, bei Gefahr im Verzuge auch durch die in den Gesetzen vorgesehenen anderen Organe angeordnet und nur in der dort vorgeschriebenen Form durchgeführt werden.'],
+            ['§ 2 Abs. 1 Nr. 4 und 7 KCanG', 'Es ist verboten, … mit Cannabis Handel zu treiben, … Cannabis abzugeben oder weiterzugeben …'],
             ['§ 3 Abs. 2 KCanG (sinngemäß)', 'Erwachsenen ist an ihrem Wohnsitz oder gewöhnlichen Aufenthalt der Besitz von bis zu 50 Gramm Cannabis und bis zu drei lebenden Cannabispflanzen erlaubt.'],
-            ['§ 5 Abs. 1 KCanG (sinngemäß)', 'Der Konsum von Cannabis in unmittelbarer Gegenwart von Personen unter 18 Jahren ist verboten.'],
+            ['§ 34 Abs. 1 Nr. 4 und 7 KCanG', 'Mit Freiheitsstrafe bis zu drei Jahren oder Geldstrafe wird bestraft, wer … entgegen § 2 Absatz 1 Nummer 4 mit Cannabis Handel treibt, … entgegen § 2 Absatz 1 Nummer 7 Cannabis ab- oder weitergibt …'],
             ['§ 105 Abs. 1 Satz 1 StPO', 'Durchsuchungen dürfen nur durch den Richter, bei Gefahr im Verzug auch durch die Staatsanwaltschaft und ihre Ermittlungspersonen (§ 152 des Gerichtsverfassungsgesetzes) angeordnet werden.'],
           ] },
       ],
