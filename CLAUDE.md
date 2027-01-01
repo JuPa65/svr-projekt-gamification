@@ -61,4 +61,8 @@ Gruppen 25 bis 29 Personen an Tisch 1 bis 6. Eine ZE dauert 90 Minuten einschlie
 * Übergabe aus der Sitzung in der Claude-Zentrale: 2026-12-04_Uebergabe_aus_Claude-Zentrale.md in diesem Repo.
 
 ## Stand
+* 01.01.2027: Eigene Kurse für Kollegen (Weg B, beauftragt am 16.12.2026). Neue Seite konsole.html. Die bisherige Konsole lehrkraft.html bleibt auf Wunsch von Jürgen unverändert, damit er mit den Studierenden weiterspielen kann. Team-Seite, Beamer und Schilder nutzen beide gemeinsam.
+  * Daten: k/{kid}/meta/owner = UID der Kursleitung, lehrkraefte/{uid} = Name, verz/{uid}/{kid} = Kursverzeichnis. Das alte Verzeichnis kurse bleibt für die bisherige Konsole.
+  * Wer Admin ist, steht nur in den Datenbankregeln. Im Repo bleibt der Platzhalter LEHRKRAFT_UID.
+  * Demo: konsole.html?demo ist der Admin, konsole.html?demo&als=anna eine Kollegin. Tests: tools/tests/demo.mjs und tools/tests/regeln.mjs.
 * 04.12.2026: Repo, Projektordner und Obsidian-Notiz mit dem Werkzeug „Neues Projekt anlegen“ angelegt. CLAUDE.md angelegt. Noch kein Programmcode.
