@@ -4,10 +4,28 @@
       ".read": "auth != null && auth.uid === 'LEHRKRAFT_UID'",
       ".write": "auth != null && auth.uid === 'LEHRKRAFT_UID'"
     },
+    "lehrkraefte": {
+      ".read": "auth != null && auth.uid === 'LEHRKRAFT_UID'",
+      ".write": "auth != null && auth.uid === 'LEHRKRAFT_UID'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+      }
+    },
+    "verz": {
+      ".read": "auth != null && auth.uid === 'LEHRKRAFT_UID'",
+      ".write": "auth != null && auth.uid === 'LEHRKRAFT_UID'",
+      "$uid": {
+        ".read": "auth != null && root.child('lehrkraefte/' + auth.uid).exists() && auth.uid === $uid",
+        "$kid": {
+          ".write": "auth != null && root.child('lehrkraefte/' + auth.uid).exists() && auth.uid === $uid && (!newData.exists() || root.child('k/' + $kid + '/meta/owner').val() === auth.uid)"
+        }
+      }
+    },
     "k": {
       "$kid": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.uid === 'LEHRKRAFT_UID'",
+        ".write": "auth != null && (auth.uid === 'LEHRKRAFT_UID' || (root.child('lehrkraefte/' + auth.uid).exists() && ((!data.exists() && newData.child('meta/owner').val() === auth.uid) || (data.child('meta/owner').val() === auth.uid && (!newData.exists() || newData.child('meta/owner').val() === auth.uid)))))",
         "los": {
           "$id": {
             ".write": "auth != null && !data.exists() && root.child('k/' + $kid + '/meta/los').val() === true",
